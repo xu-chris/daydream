@@ -82,13 +82,8 @@ struct WelcomePanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.system(size: welcome.step == .hello ? 28 : 18, weight: .bold, design: .rounded))
-                .frame(height: welcome.step == .hello ? 34 : 24, alignment: .leading)
-            Text(explanation)
-                .font(.system(size: 12.5))
-                .foregroundStyle(.white.opacity(0.72))
-                .fixedSize(horizontal: false, vertical: true)
+            IslandTitle(text: title, size: welcome.step == .hello ? .large : .regular)
+            IslandNote(text: explanation)
                 .frame(height: 50, alignment: .topLeading)
                 .padding(.top, 4)
 
@@ -107,10 +102,10 @@ struct WelcomePanel: View {
                 StepDots(current: welcome.step)
                 Spacer(minLength: 0)
                 if let later {
-                    WelcomeButton(title: later, prominent: false) { secondary() }
+                    PillButton(title: later, fill: .white.opacity(0.16), size: .regular) { secondary() }
                 }
                 if let action {
-                    WelcomeButton(title: action, prominent: true) { primary() }
+                    PillButton(title: action, fill: Theme.mine, size: .regular) { primary() }
                 }
             }
         }
@@ -184,29 +179,6 @@ struct WelcomePanel: View {
     }
 }
 
-struct WelcomeButton: View {
-    var title: String
-    var prominent: Bool
-    var action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
-                .padding(.horizontal, 14)
-                .frame(height: 30)
-                .fixedSize()
-                .background(prominent ? AnyShapeStyle(Theme.mine) : AnyShapeStyle(Color.white.opacity(0.16)), in: Capsule())
-                .brightness(hovering ? 0.08 : 0)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(PressFeedback())
-        .onHover { hovering = $0 }
-        .pointerStyle(.link)
-    }
-}
-
 /// Where in the welcome one is: a dot per step, the current one drawn out into a short bar.
 private struct StepDots: View {
     let current: WelcomeStep
@@ -233,13 +205,11 @@ struct UpdatePanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Daydream \(offer.version) is ready")
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-                .frame(height: 24, alignment: .leading)
+            IslandTitle(text: "Daydream \(offer.version) is ready")
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                WelcomeButton(title: "Later", prominent: false, action: later)
-                WelcomeButton(title: "Install…", prominent: true, action: offer.install)
+                PillButton(title: "Later", fill: .white.opacity(0.16), size: .regular, action: later)
+                PillButton(title: "Install…", fill: Theme.mine, size: .regular, action: offer.install)
             }
         }
         .padding(.horizontal, 4)

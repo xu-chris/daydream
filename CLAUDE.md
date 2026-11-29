@@ -25,6 +25,7 @@ Two skills in `.claude/skills/` are standing rules for every change to Daydream'
   - Concentric corners: outer radius = inner radius + padding.
   - Respect Reduce Motion (cross-fade instead of movement), Reduce Transparency and Increase Contrast.
   - Sound, motion and state change fire together, and only where they earn their place.
+- **The island is built from its own components** (`Sources/Daydream/Island/IslandControls.swift`, `IslandText.swift`). Every control is an `IslandButton` (through `TileButton`, `StripButton`, `PillButton`, `ChooserRow`): it alone handles the hand pointer, the hover wash and the press. Titles are `IslandTitle`, explanations `IslandNote`, the signs beside the notch `EarSymbol`. Never write `.onHover`, `.pointerStyle` or a bare `Button` in the island, and never style a title by hand: if no component fits, add one there, so that the next place gets the same behaviour.
 - **`find-animation-opportunities`** – when to animate at all. Every proposed animation must pass its gate (frequency, purpose, speed, function). Restraint is the default: reject motion that is only decorative, and never animate what the user does many times a minute.
 
 ## Swift rules

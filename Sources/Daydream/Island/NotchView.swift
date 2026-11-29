@@ -111,17 +111,9 @@ struct NotchView: View {
     @ViewBuilder
     private func leftEar(expanded: Bool) -> some View {
         if model.welcome(during: call) != nil {
-            Image(systemName: "hand.wave.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 28, height: 22)
-                .accessibilityHidden(true)
+            EarSymbol(symbol: "hand.wave.fill")
         } else if model.updateOffer(during: call) != nil {
-            Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.accept)
-                .frame(width: 28, height: 22)
-                .accessibilityHidden(true)
+            EarSymbol(symbol: "arrow.down.circle.fill", color: Theme.accept)
         } else {
             phaseLeftEar
         }
@@ -135,19 +127,13 @@ struct NotchView: View {
         case .ringing:
             earLabel(symbol: "phone.fill", color: Theme.accept, text: "\(call.peerName) is calling")
         case .dialing:
-            earIcon(symbol: "phone.arrow.up.right.fill", label: "Calling \(call.peerName)…")
+            EarSymbol(symbol: "phone.arrow.up.right.fill", color: Theme.accept, pulsing: true, label: "Calling \(call.peerName)…")
         case .connecting:
-            earIcon(symbol: "phone.fill", label: call.reconnecting ? "Reconnecting…" : "Connecting…")
+            EarSymbol(symbol: "phone.fill", color: Theme.accept, pulsing: true, label: call.reconnecting ? "Reconnecting…" : "Connecting…")
         case .choosing:
-            Image(systemName: "phone.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.accept)
-                .frame(width: 28, height: 22)
-                .accessibilityHidden(true)
+            EarSymbol(symbol: "phone.fill", color: Theme.accept)
         case .idle:
-            Image(systemName: "phone.down.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.5))
+            EarSymbol(symbol: "phone.down.fill", color: .white.opacity(0.5))
         }
     }
 
@@ -199,33 +185,12 @@ struct NotchView: View {
                 PillButton(title: "Accept", fill: Theme.accept) { call.accept() }
             }
         case .dialing, .connecting:
-            Button { call.hangUp() } label: {
-                Image(systemName: "phone.down.fill")
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(width: 38, height: 22)
-                    .background(Theme.hangUp, in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(PressFeedback())
-            .help("Cancel call")
-            .accessibilityLabel("Cancel call")
+            StripButton(symbol: "phone.down.fill", color: .white, fill: Theme.hangUp, wide: true, help: "Cancel call") { call.hangUp() }
         case .choosing:
             StripButton(symbol: "xmark", color: .white, help: "Don't call") { call.cancelChoosing() }
         case .idle:
             EmptyView()
         }
-    }
-
-    /// A lone pulsing symbol for the brief states before a call is up; what it means is in
-    /// the tooltip and for VoiceOver.
-    private func earIcon(symbol: String, label: String) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(Theme.accept)
-            .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
-            .frame(width: 38, height: 22)
-            .help(label)
-            .accessibilityLabel(label)
     }
 
     private func earLabel(symbol: String, color: Color, text: String) -> some View {
@@ -320,7 +285,7 @@ struct NotchView: View {
                 .foregroundStyle(.white)
                 .frame(width: 22, height: 22)
                 .background(.black.opacity(0.7), in: Circle())
-                .contentShape(Circle())
+                .islandHover(Circle())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

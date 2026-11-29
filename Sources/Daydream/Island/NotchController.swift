@@ -42,7 +42,7 @@ final class NotchModel {
     func welcomeHeight(_ welcome: Welcome) -> CGFloat {
         let rows = welcome.step == .assistant ? welcome.assistants.count : 0
         let list = rows == 0 ? 0 : CGFloat(rows) * Self.tileHeight + CGFloat(rows - 1) * Self.chooserRowSpacing + 10
-        return 6 + (welcome.step == .hello ? 34 : 24) + 4 + 50 + list + 30 + Self.inset
+        return 6 + IslandTitle.height(welcome.step == .hello ? .large : .regular) + 4 + 50 + list + 30 + Self.inset
     }
 
     static let canvas = CGSize(width: 560, height: 540)
@@ -98,6 +98,8 @@ final class NotchModel {
     }
 
     static let tileHeight: CGFloat = 44
+    /// The corner radius of what sits inside the open island at an even inset from its edge.
+    static let innerRadius: CGFloat = 15
     static let chooserWidth: CGFloat = 372
     static let chooserRowSpacing: CGFloat = 6
     /// The words shown instead of a list when no chat is waiting.
@@ -127,7 +129,7 @@ final class NotchModel {
             let rows = assistantsToConnect(for: call).count + 1
             list = 40 + CGFloat(rows) * (Self.tileHeight + Self.chooserRowSpacing) - Self.chooserRowSpacing
         }
-        return 6 + 18 + 10 + list + Self.chooserRowSpacing + Self.tileHeight + Self.inset
+        return 6 + IslandTitle.height(.small) + 10 + list + Self.chooserRowSpacing + Self.tileHeight + Self.inset
     }
     /// Space between the island's visible edge and its content, at the sides and the bottom.
     static let inset: CGFloat = 16
@@ -144,7 +146,7 @@ final class NotchModel {
             return CGSize(width: Self.welcomeWidth, height: notchSize.height + welcomeHeight(welcome))
         }
         if updateOffer(during: call) != nil {
-            return CGSize(width: 380, height: notchSize.height + 6 + 24 + 12 + 30 + Self.inset)
+            return CGSize(width: 380, height: notchSize.height + 6 + IslandTitle.height(.regular) + 12 + 30 + Self.inset)
         }
         let strip = notchSize.height
         switch call.phase {

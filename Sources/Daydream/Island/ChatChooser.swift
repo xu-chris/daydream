@@ -13,11 +13,9 @@ struct ChatChooser: View {
         let setup = model.clients
         let connected = setup.anyConnected
         VStack(alignment: .leading, spacing: 0) {
-            Text(!chats.isEmpty ? "Who do you want to call?"
-                 : connected ? "No chat is waiting for your call"
-                 : "Connect an assistant first")
-                .font(.system(size: 13, weight: .semibold))
-                .frame(height: 18)
+            IslandTitle(text: !chats.isEmpty ? "Who do you want to call?"
+                        : connected ? "No chat is waiting for your call"
+                        : "Connect an assistant first", size: .small)
                 .padding(.bottom, 10)
                 .padding(.leading, 4)
 
@@ -68,11 +66,7 @@ struct ChatChooser: View {
     }
 
     private func hint(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 12))
-            .foregroundStyle(.white.opacity(0.7))
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 4)
+        IslandNote(text: text).padding(.horizontal, 4)
     }
 }
 
@@ -86,7 +80,6 @@ struct ChooserRow: View {
     /// The fallback choice sits back a little from the chats.
     var quiet = false
     var action: () -> Void
-    @State private var hovering = false
 
     private var accessibilityTitle: String {
         switch trailing {
@@ -97,7 +90,7 @@ struct ChooserRow: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        IslandButton(RoundedRectangle(cornerRadius: NotchModel.innerRadius, style: .continuous), action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
                     .font(.system(size: 13, weight: .semibold))
@@ -131,13 +124,8 @@ struct ChooserRow: View {
             .padding(.horizontal, 10)
             .frame(height: NotchModel.tileHeight)
             .frame(maxWidth: .infinity)
-            .background(Color.white.opacity(quiet ? 0.09 : 0.16), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .brightness(hovering ? 0.08 : 0)
-            .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .background(Color.white.opacity(quiet ? 0.09 : 0.16), in: RoundedRectangle(cornerRadius: NotchModel.innerRadius, style: .continuous))
         }
-        .buttonStyle(PressFeedback())
-        .onHover { hovering = $0 }
-        .pointerStyle(.link)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityHint(detail)
     }
