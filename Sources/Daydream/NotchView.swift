@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import DaydreamCore
 import SwiftUI
 
 enum Theme {
@@ -174,6 +175,12 @@ struct NotchView: View {
             earIcon(symbol: "phone.arrow.up.right.fill", label: "Calling \(call.peerName)…")
         case .connecting:
             earIcon(symbol: "phone.fill", label: call.reconnecting ? "Reconnecting…" : "Connecting…")
+        case .choosing:
+            Image(systemName: "phone.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.accept)
+                .frame(width: 28, height: 22)
+                .accessibilityHidden(true)
         case .idle:
             Image(systemName: "phone.down.fill")
                 .font(.system(size: 11, weight: .semibold))
@@ -238,6 +245,8 @@ struct NotchView: View {
             .buttonStyle(PressFeedback())
             .help("Cancel call")
             .accessibilityLabel("Cancel call")
+        case .choosing:
+            StripButton(symbol: "xmark", color: .white, help: "Don't call") { call.cancelChoosing() }
         case .idle:
             EmptyView()
         }
@@ -289,6 +298,8 @@ struct NotchView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .active:
             callWindow
+        case .choosing:
+            ChatChooser(call: call)
         case .idle:
             Text(call.notice ?? "")
                 .font(.system(size: 12.5, weight: .medium))
@@ -797,5 +808,96 @@ private struct SoftReveal: TextRenderer, Animatable {
                 }
             }
         }
+    }
+}
+
+// MARK: - Whom to call
+
+/// The question the island asks before a call: every chat that is waiting, and the voice alone.
+/// With no chat waiting it says how one gets there, instead of quietly calling nobody.
+private struct ChatChooser: View {
+    let call: CallManager
+
+    var body: some View {
+        let chats = call.reachableChats
+        VStack(alignment: .leading, spacing: 0) {
+            Text(chats.isEmpty ? "No chat is waiting for your call" : "Who do you want to call?")
+                .font(.system(size: 13, weight: .semibold))
+                .frame(height: 18)
+                .padding(.bottom, 10)
+                .padding(.leading, 4)
+
+            if chats.isEmpty {
+                Text("In the chat you want to talk to, say “wait for my call”. It then shows up here, and what you say on the call reaches it.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+                    .frame(height: NotchModel.chooserHintHeight, alignment: .top)
+            } else {
+                let rows = VStack(spacing: NotchModel.chooserRowSpacing) {
+                    ForEach(chats) { chat in
+                        ChooserRow(symbol: "bubble.left.and.text.bubble.right.fill",
+                                   title: chat.name.isEmpty ? chat.client : chat.name,
+                                   detail: chat.name.isEmpty ? "Waiting for your call" : chat.client) { call.choose(chat: chat.id) }
+                    }
+                }
+                if chats.count > CallChoice.visibleChats {
+                    ScrollView { rows }
+                        .scrollIndicators(.hidden)
+                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                } else {
+                    rows
+                }
+            }
+
+            ChooserRow(symbol: "waveform",
+                       title: "Just the voice",
+                       detail: chats.isEmpty ? "Talk it through; nothing gets built." : "No chat follows along.",
+                       quiet: true) { call.choose(chat: nil) }
+                .padding(.top, NotchModel.chooserRowSpacing)
+        }
+    }
+}
+
+private struct ChooserRow: View {
+    var symbol: String
+    var title: String
+    var detail: String
+    /// The fallback choice sits back a little from the chats.
+    var quiet = false
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(quiet ? 0.7 : 1))
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "phone.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 22)
+                    .background(Theme.accept.opacity(quiet ? 0.55 : 1), in: Capsule())
+            }
+            .padding(.horizontal, 10)
+            .frame(height: NotchModel.tileHeight)
+            .frame(maxWidth: .infinity)
+            .background(Color.white.opacity(quiet ? 0.09 : 0.16), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .brightness(hovering ? 0.08 : 0)
+            .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        }
+        .buttonStyle(PressFeedback())
+        .onHover { hovering = $0 }
+        .pointerStyle(.link)
+        .accessibilityLabel("Call \(title)")
+        .accessibilityHint(detail)
     }
 }

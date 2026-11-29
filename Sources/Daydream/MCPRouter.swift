@@ -90,7 +90,7 @@ final class MCPRouter {
             let supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
             return success(id: id, result: [
                 "protocolVersion": supported.contains(requested) ? requested : "2025-06-18",
-                "capabilities": ["tools": [String: Any]()],
+                "capabilities": ["tools": [String: Any](), "prompts": [String: Any]()],
                 "serverInfo": ["name": "daydream", "title": "Daydream", "version": "0.1.0"],
                 "instructions": Self.instructions,
             ])
@@ -98,6 +98,17 @@ final class MCPRouter {
             return success(id: id, result: [String: Any]())
         case "tools/list":
             return success(id: id, result: ["tools": Self.tools])
+        case "prompts/list":
+            return success(id: id, result: ["prompts": [Self.waitPrompt]])
+        case "prompts/get":
+            guard params["name"] as? String == Self.waitPromptName else {
+                return failure(id: id, code: -32602, message: "Unknown prompt")
+            }
+            let about = ((params["arguments"] as? [String: Any])?["about"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return success(id: id, result: [
+                "description": "Wait for my call on Daydream",
+                "messages": [["role": "user", "content": ["type": "text", "text": Self.waitPromptText(about: about)]]],
+            ])
         case "tools/call":
             guard let name = params["name"] as? String else {
                 return failure(id: id, code: -32602, message: "Missing tool name")
@@ -123,6 +134,32 @@ final class MCPRouter {
 
     private func encode(_ object: Any) -> Data {
         (try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])) ?? Data("{}".utf8)
+    }
+
+    // MARK: - Prompts
+
+    /// The one thing a user has to do in a chat before they can call it: have it wait. Offered as
+    /// an MCP prompt so assistants that show prompts as commands make it a single command.
+    static let waitPromptName = "wait_for_call"
+
+    private static var waitPrompt: [String: Any] {
+        [
+            "name": waitPromptName,
+            "title": "Wait for my call",
+            "description": "Have this chat wait for a call from Daydream, so you can pick it there and talk to it.",
+            "arguments": [["name": "about", "description": "A few words naming what this chat is working on (shown when choosing whom to call).", "required": false]],
+        ]
+    }
+
+    private static func waitPromptText(about: String) -> String {
+        let name = about.isEmpty
+            ? "two or three words naming what this chat is working on"
+            : "\"\(about)\""
+        return """
+        Wait for my call on Daydream. Call the `listen` tool of the daydream server now, with `chat_name` set to \(name), \
+        and keep calling it again whenever it returns without a call, until I call or tell you to stop. \
+        When I call, stay on the call as Daydream's instructions describe: listen, act, tell, listen again.
+        """
     }
 
     // MARK: - Tools
@@ -201,9 +238,9 @@ final class MCPRouter {
                  required: ["activity"]),
             tool("look_at_island", "A picture of Daydream's own island (the call interface around the notch) as it is drawn right now. For checking interface changes while building Daydream itself; it shows nothing of the user's screen.",
                  [
-                    "window": ["type": "string", "enum": ["island", "welcome", "settings"], "description": "Which of Daydream's own windows to look at (default: the island). \"welcome\" and \"settings\" open that window first."],
+                    "window": ["type": "string", "enum": ["island", "welcome", "settings", "chooser"], "description": "Which of Daydream's own windows to look at (default: the island). \"welcome\" and \"settings\" open that window first; \"chooser\" shows the island asking whom to call."],
                     "open": ["type": "boolean", "description": "Island, during a call: open (true) or close (false) it for the picture. Omit to leave it as it is."],
-                    "page": ["type": "number", "description": "Welcome guide: which page to show, 0–4."],
+                    "page": ["type": "number", "description": "Welcome guide: which page to show, 0–4. Settings: which section, 0–4."],
                  ]),
             tool("call_status", "Whether a call is in progress, ringing or idle, and which of camera / screen sharing are on."),
         ]

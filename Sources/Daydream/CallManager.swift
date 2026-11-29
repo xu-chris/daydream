@@ -25,6 +25,8 @@ struct ToolOutput: Sendable {
 final class CallManager {
     enum Phase: Equatable {
         case idle
+        /// The user asked for a call and is being asked whom to call.
+        case choosing
         /// The user is placing a call.
         case dialing
         /// An assistant is calling the user.
@@ -188,6 +190,7 @@ final class CallManager {
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private var preparation: Task<(format: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation), Error>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored private var choosingTimeout: Task<Void, Never>?
     /// The previous call's audio still winding down; a new call waits for it.
     @ObservationIgnored private var audioStopping: Task<Void, Never>?
     @ObservationIgnored private var lastMouse = CGPoint.zero
@@ -221,6 +224,41 @@ final class CallManager {
     // MARK: - User actions (menu bar, notch)
 
     /// The user phones Claude — a particular chat, or (with nil) just the voice.
+    /// The user wants a call. With one chat waiting it is called; otherwise the island asks whom.
+    func startCall() {
+        guard phase == .idle else { return }
+        let chats = reachableChats
+        switch CallChoice.when(chatsWaiting: chats.count) {
+        case .direct: dial(chat: chats.first?.id)
+        case .ask: askWhomToCall()
+        }
+    }
+
+    /// Shows the question in the island. It goes away by itself if it is left unanswered.
+    func askWhomToCall() {
+        guard phase == .idle else { return }
+        phase = .choosing
+        choosingTimeout?.cancel()
+        choosingTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            if !Task.isCancelled { self?.cancelChoosing() }
+        }
+    }
+
+    /// The answer: a chat, or nil for the voice alone.
+    func choose(chat id: String?) {
+        guard phase == .choosing else { return }
+        choosingTimeout?.cancel()
+        phase = .idle
+        dial(chat: id)
+    }
+
+    func cancelChoosing() {
+        guard phase == .choosing else { return }
+        choosingTimeout?.cancel()
+        phase = .idle
+    }
+
     func dial(chat id: String? = nil) {
         guard phase == .idle else { return }
         callID += 1
@@ -247,6 +285,7 @@ final class CallManager {
     }
 
     func hangUp() {
+        guard phase != .choosing else { return cancelChoosing() }
         guard phase != .idle else { return }
         talk.endedBy = "the user"
         endCall()
@@ -293,6 +332,8 @@ final class CallManager {
 
     /// An agent asks for a call. Rings, and returns as soon as the user has picked up (or not).
     func ring(reason: String, briefing: String, from peer: String, session: String?) async -> ToolOutput {
+        // Someone calling beats the question of whom to call.
+        cancelChoosing()
         guard phase == .idle else {
             return phase == .active
                 ? ToolOutput(text: "A call with the user is already in progress. Follow it with `listen`; speak with `tell`.")
@@ -452,6 +493,7 @@ final class CallManager {
     func status() -> ToolOutput {
         let state = switch phase {
         case .idle: "No call in progress."
+        case .choosing: "The user is choosing whom to call."
         case .dialing: "The user is placing a call."
         case .ringing: "The user's phone is ringing."
         case .connecting: "A call is connecting."

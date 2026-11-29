@@ -399,7 +399,7 @@ private struct AssistantSettings: View {
             } header: {
                 Text("Chats You Can Call")
             } footer: {
-                Text("A chat can be called while it is waiting for you — tell it “wait for my call”. It then appears under Call in Daydream's menu. Without one, a call reaches the voice alone: good for talking something through, but nothing gets built.")
+                Text("A chat can be called while it is waiting for you: tell it “wait for my call”, or in Claude Code type /mcp__daydream__wait_for_call. When you choose Call, Daydream asks which waiting chat you mean. Without one, a call reaches the voice alone: good for talking something through, but nothing gets built.")
             }
         }
         .formStyle(.grouped)

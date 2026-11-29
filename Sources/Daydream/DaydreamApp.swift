@@ -109,6 +109,10 @@ final class AppModel {
                 Onboarding.show(app: AppModel.shared, page: page ?? 0)
                 try? await Task.sleep(for: .milliseconds(600))
                 return Onboarding.snapshot()
+            case "chooser":
+                AppModel.shared.call.askWhomToCall()
+                try? await Task.sleep(for: .milliseconds(700))
+                return await notch.snapshot(open: nil)
             case "settings":
                 AppModel.shared.settingsPage = page
                 AppModel.shared.showSettings()
@@ -162,7 +166,7 @@ private struct MenuBarLabel: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        Image(nsImage: MenuBarIcon.image(onCall: call.phase != .idle))
+        Image(nsImage: MenuBarIcon.image(onCall: call.phase != .idle && call.phase != .choosing))
             .accessibilityLabel("Daydream")
             // The one view that always exists: it hands the app the way to open Settings, which
             // SwiftUI only gives to views.
@@ -178,24 +182,18 @@ private struct MenuContent: View {
         let call = app.call
 
         if call.phase == .idle {
+            // One chat waiting: it is called. Otherwise the island asks whom to call.
             let chats = call.reachableChats
-            if chats.isEmpty {
-                Button("Call Claude") { call.dial() }
+            if chats.count == 1, let only = chats.first {
+                Button("Call \(only.title)") { call.startCall() }
                     .keyboardShortcut("d")
+                Button("Call Just the Voice") { call.dial() }
             } else {
-                // Each chat that is waiting for a call, by the name it gave itself.
-                Menu("Call") {
-                    ForEach(chats) { chat in
-                        Button(chat.title) { call.dial(chat: chat.id) }
-                    }
-                    Divider()
-                    Button("Claude (voice only)") { call.dial() }
-                }
-                if chats.count == 1, let only = chats.first {
-                    Button("Call \(only.title)") { call.dial(chat: only.id) }
-                        .keyboardShortcut("d")
-                }
+                Button("Call…") { call.startCall() }
+                    .keyboardShortcut("d")
             }
+        } else if call.phase == .choosing {
+            Button("Don't Call") { call.cancelChoosing() }
         } else {
             Button(call.phase == .active ? "Hang Up" : "Cancel Call") { call.hangUp() }
         }

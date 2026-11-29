@@ -1,4 +1,5 @@
 import AppKit
+import DaydreamCore
 import Observation
 import SwiftUI
 
@@ -54,12 +55,27 @@ final class NotchModel {
         switch call.phase {
         case .active: expanded
         case .idle: call.notice != nil
+        case .choosing: true
         case .ringing(let reason): !reason.isEmpty
         case .dialing, .connecting: false
         }
     }
 
     static let tileHeight: CGFloat = 44
+    static let chooserWidth: CGFloat = 372
+    static let chooserRowSpacing: CGFloat = 6
+    /// The words shown instead of a list when no chat is waiting.
+    static let chooserHintHeight: CGFloat = 58
+
+    /// The question "whom to call": a heading, a row per waiting chat (or a hint how a chat gets
+    /// there), and the voice alone.
+    func chooserHeight(for call: CallManager) -> CGFloat {
+        let chats = min(call.reachableChats.count, CallChoice.visibleChats)
+        let list = chats == 0
+            ? Self.chooserHintHeight
+            : CGFloat(chats) * Self.tileHeight + CGFloat(chats - 1) * Self.chooserRowSpacing
+        return 6 + 18 + 10 + list + Self.chooserRowSpacing + Self.tileHeight + Self.inset
+    }
     /// Space between the island's visible edge and its content, at the sides and the bottom.
     static let inset: CGFloat = 16
 
@@ -79,6 +95,8 @@ final class NotchModel {
             return CGSize(width: callWidth(for: call, expanded: expanded), height: strip + (expanded ? panel : 0))
         case .idle:
             return call.notice == nil ? notchSize : CGSize(width: 340, height: strip + 52)
+        case .choosing:
+            return CGSize(width: Self.chooserWidth, height: strip + chooserHeight(for: call))
         case .ringing(let reason):
             return CGSize(width: notchSize.width + 340, height: strip + (reason.isEmpty ? 0 : 44))
         case .dialing, .connecting:
@@ -96,6 +114,7 @@ final class NotchController {
     private let panel: NSPanel
     private var tracker: Task<Void, Never>?
     private var hideTask: Task<Void, Never>?
+    private var clickMonitor: Any?
     private var wasActive = false
     /// The call window folds away once the pointer has been elsewhere this long.
     private var collapseAt = Date.distantFuture
@@ -126,6 +145,7 @@ final class NotchController {
         withObservationTracking {
             _ = call.phase
             _ = call.notice
+            _ = call.reachableChats.count
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()
@@ -134,7 +154,20 @@ final class NotchController {
         }
     }
 
+    /// While the island asks whom to call, a click anywhere else is "never mind".
+    private func watchForClicksElsewhere(_ watching: Bool) {
+        if watching, clickMonitor == nil {
+            clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+                Task { @MainActor in self?.call.cancelChoosing() }
+            }
+        } else if !watching, let monitor = clickMonitor {
+            NSEvent.removeMonitor(monitor)
+            clickMonitor = nil
+        }
+    }
+
     private func update() {
+        watchForClicksElsewhere(call.phase == .choosing)
         let visible = call.phase != .idle || call.notice != nil
         // A call that just connected opens as a full call window, then tucks itself away.
         let active = call.phase == .active

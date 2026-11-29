@@ -186,7 +186,7 @@ struct OnboardingView: View {
                 }
             }
             step(2, "Tell a chat to wait for you") {
-                Text("In the chat you want to talk to, say “wait for my call”. It then appears under Call in Daydream's menu — or it can ring you itself when it has a question.")
+                Text("In the chat you want to talk to, say “wait for my call” — in Claude Code, the command /mcp__daydream__wait_for_call does the same. When you then choose Call, Daydream asks which waiting chat you mean. A chat can also ring you itself when it has a question.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
