@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // terminate Daydream (SIGPIPE). Ignored, the write fails with an error we can handle.
         signal(SIGPIPE, SIG_IGN)
         Diagnostics.watchForHangs()
+        BackgroundPointer.allow()
         statusItem = StatusItemController(app: AppModel.shared)
         Installer.offerIfNeeded()
         // Once the menu bar has settled, and unless a call was picked straight back up.

@@ -106,6 +106,27 @@ private struct PointerArea: NSViewRepresentable {
     }
 }
 
+/// Lets Daydream set the pointer although it is never the active app.
+///
+/// macOS takes the pointer's shape from the frontmost app only; a tracking area in the island still
+/// reports the pointer, but the hand it sets is thrown away. The window server has a switch for
+/// this, which is not public API (menu bar and notch apps rely on it): a Mac App Store build would
+/// have to leave it out, and the island would then show the arrow.
+enum BackgroundPointer {
+    static func allow() {
+        let connection = defaultConnection()
+        if setConnectionProperty(connection, connection, "SetsCursorInBackground" as CFString, kCFBooleanTrue) != 0 {
+            Diagnostics.note("pointer: the window server refused background cursors")
+        }
+    }
+
+    @_silgen_name("_CGSDefaultConnection")
+    private static func defaultConnection() -> Int32
+
+    @_silgen_name("CGSSetConnectionProperty")
+    private static func setConnectionProperty(_ connection: Int32, _ target: Int32, _ key: CFString, _ value: CFTypeRef) -> Int32
+}
+
 // MARK: - The island's controls, each built on the one button
 
 /// A softly squared control: the whole tile is the target.
