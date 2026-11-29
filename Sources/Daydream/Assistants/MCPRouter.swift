@@ -256,7 +256,7 @@ final class MCPRouter {
                  required: ["activity"]),
             tool("look_at_island", "A picture of Daydream's own island (the call interface around the notch) as it is drawn right now. For checking interface changes while building Daydream itself; it shows nothing of the user's screen.",
                  [
-                    "window": ["type": "string", "enum": ["island", "welcome", "settings", "chooser"], "description": "Which of Daydream's own windows to look at (default: the island). \"welcome\" and \"settings\" open that window first; \"chooser\" shows the island asking whom to call."],
+                    "window": ["type": "string", "enum": ["island", "welcome", "settings", "chooser", "ready"], "description": "Which of Daydream's own windows to look at (default: the island). \"welcome\" and \"settings\" open that window first; \"chooser\" shows the island asking whom to call."],
                     "open": ["type": "boolean", "description": "Island, during a call: open (true) or close (false) it for the picture. Omit to leave it as it is."],
                     "page": ["type": "number", "description": "Welcome guide: which page to show, 0–4. Settings: which section, 0–4."],
                  ]),

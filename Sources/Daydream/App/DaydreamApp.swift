@@ -42,6 +42,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Diagnostics.watchForHangs()
         statusItem = StatusItemController(app: AppModel.shared)
         Installer.offerIfNeeded()
+        // Once the menu bar has settled, and unless a call was picked straight back up.
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(900))
+            self?.statusItem?.announce()
+        }
+    }
+
+    /// Opened again while already running: there is no window to bring forward, so say where it is.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        statusItem?.announce()
+        return false
     }
 }
 
@@ -119,6 +130,8 @@ final class AppModel {
                 Onboarding.show(app: AppModel.shared, page: page ?? 0)
                 try? await Task.sleep(for: .milliseconds(600))
                 return Onboarding.snapshot()
+            case "ready":
+                return ReadyBubble.visible.flatMap(WindowSnapshot.jpeg)
             case "chooser":
                 AppModel.shared.call.askWhomToCall()
                 try? await Task.sleep(for: .milliseconds(700))

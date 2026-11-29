@@ -11,6 +11,7 @@ import SwiftUI
 final class StatusItemController: NSObject {
     private let app: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let bubble = ReadyBubble()
 
     init(app: AppModel) {
         self.app = app
@@ -32,7 +33,14 @@ final class StatusItemController: NSObject {
         item.button?.image = MenuBarIcon.image(onCall: phase != .idle && phase != .choosing)
     }
 
+    /// Says that Daydream is running, and where: at launch, and when it is opened again.
+    func announce() {
+        guard app.call.phase == .idle else { return }
+        bubble.show(below: item.button)
+    }
+
     @objc private func clicked() {
+        bubble.close()
         let event = NSApp.currentEvent
         let secondary = event?.type == .rightMouseDown || event?.modifierFlags.contains(.control) == true
         // Pressed without a mouse (VoiceOver, keyboard): the menu, which holds everything,
