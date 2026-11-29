@@ -146,7 +146,7 @@ private struct AboutSettings: View {
                         .accessibilityHidden(true)
                     Text("Daydream").font(.system(size: 26, weight: .semibold))
                     Text(version).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                    Text("Talk it through with your coding assistant.")
+                    Text("Talk it through with your AI assistant.")
                         .font(.callout).foregroundStyle(.tertiary)
                 }
                 .frame(maxWidth: .infinity)
@@ -416,7 +416,7 @@ private struct AssistantSettings: View {
             } header: {
                 Text("Chats You Can Call")
             } footer: {
-                Text("A chat can be called while it is waiting for you: tell it “wait for my call”, or in Claude Code type /mcp__daydream__wait_for_call. When you choose Call, Daydream asks which waiting chat you mean. Without one, a call reaches the voice alone: good for talking something through, but nothing gets built.")
+                Text("A chat can be called while it is waiting for you: tell it “wait for my call”, or pick “Wait for my call” where your assistant lists Daydream's prompts. When you choose Call, Daydream asks which waiting chat you mean. Without one, a call reaches the voice alone: good for thinking out loud, but nobody does the work.")
             }
         }
         .formStyle(.grouped)

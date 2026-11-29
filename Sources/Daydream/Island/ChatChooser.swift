@@ -41,7 +41,7 @@ struct ChatChooser: View {
                     .frame(height: NotchModel.chooserHintHeight, alignment: .top)
             } else {
                 // Nothing can follow a call yet: offer what would, right where the call was asked for.
-                hint("Daydream talks to the assistant you code with. Connect one, then tell a chat to wait for your call.")
+                hint("Daydream talks to the AI assistant you work with. Connect one, then tell a chat to wait for your call.")
                     .frame(height: 40, alignment: .top)
                 VStack(spacing: NotchModel.chooserRowSpacing) {
                     ForEach(model.assistantsToConnect(for: call)) { client in
@@ -60,7 +60,7 @@ struct ChatChooser: View {
 
             ChooserRow(symbol: "waveform",
                        title: "Just the voice",
-                       detail: chats.isEmpty ? "Talk it through; nothing gets built." : "No chat follows along.",
+                       detail: chats.isEmpty ? "To think out loud; nobody does the work." : "No chat follows along.",
                        quiet: true) { call.choose(chat: nil) }
                 .padding(.top, NotchModel.chooserRowSpacing)
         }

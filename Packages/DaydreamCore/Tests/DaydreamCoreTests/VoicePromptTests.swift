@@ -43,7 +43,9 @@ struct VoicePromptTests {
         """)
         #expect(VoicePrompt.cutInNote(heardOnly: "Das ist") == "[The user cut in while you were speaking. They heard only: \"Das ist\"]")
         #expect(VoicePrompt.droppedReplyNote == "[The user kept talking before you could answer, so your last reply was never spoken.]")
-        #expect(VoicePrompt.noAgentNote == "[Note: your working half is not connected right now, so nothing can be built during this call. If they ask for work, say that their coding agent has to join first.]")
+        // The wording may change; what it must say is that work needs the assistant to join.
+        #expect(VoicePrompt.noAgentNote.contains("no work can be done"))
+        #expect(VoicePrompt.noAgentNote.contains("assistant has to join"))
         #expect(VoicePrompt.cameraLegend == "[Attached: what the camera sees right now.]")
     }
 
@@ -78,5 +80,11 @@ struct VoicePromptTests {
         #expect(codex.contains("You are Codex,"))
         #expect(!codex.contains("Claude"))
         #expect(VoicePrompt.system(language: .english, briefing: nil, caller: nil).contains("You are Claude,"))
+    }
+
+    @Test func `the voice is for any kind of task, not only for programming`() {
+        let prompt = VoicePrompt.system(language: .english, briefing: nil, caller: nil)
+        #expect(prompt.contains("sparring partner"))
+        #expect(!prompt.contains("coding agent"))
     }
 }

@@ -123,14 +123,14 @@ struct WelcomePanel: View {
         case .hello: "Hello."
         case .microphone: "First, your voice"
         case .camera: "Sketches and paper"
-        case .assistant: "Who builds while we talk?"
+        case .assistant: "Who is on the other end?"
         case .ready: "You're set."
         }
     }
 
     private var explanation: String {
         switch welcome.step {
-        case .hello: "I'm Daydream. Call your coding assistant, talk things through, show it a sketch — it builds while you talk."
+        case .hello: "I'm Daydream. Call your AI assistant and talk things through: show it a sketch, get an honest second opinion, hand it a task."
         case .microphone:
             welcome.permissions.microphone == .denied
                 ? "The microphone is switched off for Daydream. You can allow it in System Settings."
@@ -141,8 +141,8 @@ struct WelcomePanel: View {
                 : "With the camera I see what you draw and point at — only while we are on a call."
         case .assistant:
             welcome.assistants.isEmpty
-                ? "I didn't find a coding assistant on this Mac. You can connect one any time in Settings."
-                : "Connect the assistant you code with. It hears the call and does the work."
+                ? "I didn't find an assistant on this Mac. You can connect one any time in Settings."
+                : "Connect the assistant you work with. It hears the call and does the work."
         case .ready: "I live in the menu bar. Click my icon to call — or try it right now."
         }
     }

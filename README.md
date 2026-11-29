@@ -1,13 +1,15 @@
 # Daydream
 
-A native macOS menu bar app that puts you on a live voice and video call with your coding assistant. You talk (German or English), hold sketches up to the desk camera, and say "here" / "hier" to point; the assistant answers by voice and builds while you talk. During a call Daydream lives around the MacBook notch.
+A native macOS menu bar app that puts you on a live voice and video call with your AI assistant. You talk (German or English), hold a sketch up to the desk camera, and say "here" / "hier" to point; the assistant answers by voice and does the work while you talk. During a call Daydream lives around the MacBook notch.
+
+It is not only for programming. Go through a sketch, ask for an honest second opinion, have a hand-drawn diagram turned into a digital one, think a decision through — with whatever assistant you already use: Daydream connects to any that speaks MCP.
 
 ## How a call works
 
 Two parts make up the assistant on the line:
 
 - **The voice** is a small, fast Claude session that Daydream runs itself (through the `claude` CLI and your existing login). It answers within about a second, sentence by sentence.
-- **The agent** is whatever coding assistant is connected over MCP (Claude Code, Codex, …). It follows the call live and does the actual work.
+- **The agent** is whatever assistant is connected over MCP (Claude, Claude Code, Codex, Cursor, …). It follows the call live and does the actual work.
 
 The call stays open until you hang up. The agent loops:
 

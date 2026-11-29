@@ -317,7 +317,7 @@ struct ClientSetupList: View {
                 row(client)
             }
             if installed.isEmpty {
-                Text("Daydream didn't find a coding assistant on this Mac.")
+                Text("Daydream didn't find an assistant on this Mac.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if compact, setup.installed.count > installed.count {
