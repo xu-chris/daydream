@@ -30,7 +30,8 @@ final class StatusItemController: NSObject {
         } onChange: { [weak self] in
             Task { @MainActor in self?.showIcon() }
         }
-        item.button?.image = MenuBarIcon.image(onCall: phase != .idle && phase != .choosing)
+        // Lit from the click on: choosing whom to call already belongs to the call.
+        item.button?.image = MenuBarIcon.image(onCall: phase != .idle)
     }
 
     /// Says that Daydream is running, and where: at launch, and when it is opened again.
