@@ -42,13 +42,14 @@ AUTH=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.githu
 
 # Which release this build belongs to: the tag it was started for — or, for a build started by
 # a push to a branch, the release tag that points at the same commit. That tag is made by the
-# Release workflow a few minutes after the push, so it is waited for; a commit that is never
-# released simply has nothing to attach to.
+# Release workflow once its own build has succeeded, which can be a quarter of an hour after
+# the push, so it is waited for (up to 25 minutes); a commit that is never released simply has
+# nothing to attach to.
 TAG=""
 if [[ "${CI_TAG:-}" =~ '^v[0-9]+\.[0-9]+\.[0-9]+$' ]]; then
     TAG="$CI_TAG"
 else
-    for attempt in {1..30}; do
+    for attempt in {1..75}; do
         TAG=$(curl --silent --fail "${AUTH[@]}" "$API/tags?per_page=30" | COMMIT="${CI_COMMIT:-}" /usr/bin/python3 -c '
 import json, os, re, sys
 for tag in json.load(sys.stdin):

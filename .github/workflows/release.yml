@@ -1,8 +1,9 @@
 name: Release
 
 # After CI has passed on main: if the commits since the last release call for a new one
-# (see Scripts/release-plan.py), tag it and publish a release with notes written from those
-# commits — then build the app and attach its disk image to that release.
+# (Conventional Commits: feat → minor, fix or perf → patch, breaking → major), build the app — and only when that has succeeded, tag the
+# commit and publish the release, with notes written from those commits and the disk image
+# attached. A build that fails leaves no tag and no release behind.
 on:
   workflow_run:
     workflows: [CI]
@@ -26,58 +27,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Tag and publish
+  plan:
+    name: Plan
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      version: ${{ steps.plan.outputs.version }}
+      version: ${{ inputs.version || steps.next.outputs.new_version }}
+      notes: ${{ steps.next.outputs.changelog }}
     steps:
-      - uses: actions/checkout@v4
+      # Only works out the next version and the notes from the commits since the last tag
+      # (dry run): the tag itself is made at the very end, with the release. Commits that are
+      # neither feat, fix nor perf give no version, and the workflow stops here.
+      - name: Work out the next version
+        id: next
+        if: github.event_name != 'workflow_dispatch'
+        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          # Every commit and tag: the plan is made from the history since the last release.
-          fetch-depth: 0
-          persist-credentials: false
+          github_token: ${{ github.token }}
+          commit_sha: ${{ github.event.workflow_run.head_sha }}
+          default_bump: false
+          dry_run: true
 
-      - name: Plan the release
-        id: plan
-        env:
-          GIVEN: ${{ inputs.version }}
-        run: |
-          if [[ -n "$GIVEN" ]]; then
-            echo "version=$GIVEN" >> "$GITHUB_OUTPUT"
-          else
-            Scripts/release-plan.py --notes "$RUNNER_TEMP/release-notes.md" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Publish
-        if: steps.plan.outputs.version != '' && github.event_name != 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.plan.outputs.version }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "v$VERSION is already published."
-            exit 0
-          fi
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
-            --title "Daydream $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
-
-  build:
-    name: Build and attach
-    needs: publish
-    if: needs.publish.outputs.version != ''
+  release:
+    name: Build and publish
+    needs: plan
+    if: needs.plan.outputs.version != ''
     runs-on: macos-26
     timeout-minutes: 45
     env:
-      VERSION: ${{ needs.publish.outputs.version }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
+      # A new release is built from the commit CI passed on; there is no tag yet. By hand, an
+      # existing release is built again from its tag.
       - uses: actions/checkout@v4
         with:
-          ref: v${{ needs.publish.outputs.version }}
+          ref: ${{ github.event.workflow_run.head_sha || format('v{0}', inputs.version) }}
           persist-credentials: false
 
       - name: Select the newest Xcode
@@ -132,7 +117,18 @@ jobs:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: Scripts/release-build.sh "$VERSION" "$GITHUB_RUN_NUMBER"
 
-      - name: Attach it to the release
+      # Last, so that a release exists only once there is something to download: the tag, the
+      # notes and the files appear together. (gh uploads to a draft first and publishes after.)
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "v$VERSION" build/release/* --repo "$GITHUB_REPOSITORY" --clobber
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          NOTES: ${{ needs.plan.outputs.notes }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" build/release/* --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes.md"
+          gh release create "v$VERSION" build/release/* --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --title "Daydream $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"

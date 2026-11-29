@@ -69,8 +69,8 @@ Speech is transcribed on the Mac. Transcripts of finished calls are saved to `~/
 Releases make themselves from the commits.
 
 1. Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: …`, `fix: …`).
-2. When CI has passed on `main`, the **Release** workflow works out the next version from the commits since the last release (`Scripts/release-plan.py`: `feat` → minor, `fix`/`perf` → patch, breaking → major), tags it and publishes a GitHub release with notes written from those commits. Pushes without a `feat`, `fix` or `perf` publish nothing.
-3. The same workflow then builds the app on a macOS runner (`Scripts/release-build.sh`), packs it as a disk image and attaches it to the release.
+2. When CI has passed on `main`, the **Release** workflow works out the next version from the commits since the last release (the `github-tag-action`, run dry: `feat` → minor, `fix`/`perf` → patch, breaking → major). Pushes without a `feat`, `fix` or `perf` release nothing.
+3. It then builds the app on a macOS runner (`Scripts/release-build.sh`) and packs it as a disk image. Only when that has succeeded does it tag the commit and publish the GitHub release, with the image attached and notes written from those commits: a build that fails leaves no tag and no release behind.
 
 Without further setup the attached image is named `…-unsigned.dmg`: it is signed only for the machine that built it, and macOS warns before opening it. For an image that opens on any Mac, add these repository secrets (Settings → Secrets and variables → Actions):
 
