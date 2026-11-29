@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "== Release planner"
+Scripts/release-plan.py --self-test
+
 echo "== Tests (DaydreamCore)"
 swift test --package-path Packages/DaydreamCore
 

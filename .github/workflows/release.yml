@@ -1,0 +1,51 @@
+name: Release
+
+# After CI has passed on main: if the commits since the last release call for a new one
+# (see Scripts/release-plan.py), tag it and publish a release with notes written from those
+# commits. Xcode Cloud builds the tag and attaches the app to the release (see ci_scripts/).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# The one thing this workflow may write: tags and releases.
+permissions:
+  contents: write
+
+# One release at a time, in order.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and publish
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          # Every commit and tag: the plan is made from the history since the last release.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Plan the release
+        id: plan
+        run: Scripts/release-plan.py --notes "$RUNNER_TEMP/release-notes.md" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$VERSION is already published."
+            exit 0
+          fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --title "Daydream $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"

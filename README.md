@@ -61,3 +61,19 @@ Daydream starts the `claude` command-line tool and `/usr/bin/say`, which the App
 ## Privacy
 
 Speech is transcribed on the Mac. Transcripts of finished calls are saved to `~/Library/Application Support/Daydream/Calls/`. What you say and show is sent to the voice session and to the connected agent, and nowhere else.
+
+## Releases
+
+Releases make themselves from the commits.
+
+1. Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: …`, `fix: …`).
+2. When CI has passed on `main`, the **Release** workflow works out the next version from the commits since the last release (`Scripts/release-plan.py`: `feat` → minor, `fix`/`perf` → patch, breaking → major), tags it and publishes a GitHub release with notes written from those commits. Pushes without a `feat`, `fix` or `perf` publish nothing.
+3. **Xcode Cloud** builds the tag. `ci_scripts/ci_pre_xcodebuild.sh` gives the build the tag's version; `ci_scripts/ci_post_xcodebuild.sh` packs the archived app as a disk image and attaches it to the release.
+
+Xcode Cloud needs three things set up once, in its workflow:
+
+- a start condition for **tag changes** matching `v*`;
+- an **Archive** action for macOS, distributed with **Developer ID** (signed and notarized for download);
+- a secret environment variable **`GITHUB_TOKEN`**: a fine-grained personal access token for this repository with *Contents: read and write*.
+
+`Scripts/dmg.sh` builds the same disk image locally. Run once from your own terminal, it asks Finder to lay the window out and saves that layout as `Config/dmg-layout.DS_Store`; commit the file, and CI's images get the same window.
