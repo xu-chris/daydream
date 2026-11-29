@@ -184,7 +184,7 @@ struct WelcomePanel: View {
     }
 }
 
-private struct WelcomeButton: View {
+struct WelcomeButton: View {
     var title: String
     var prominent: Bool
     var action: () -> Void
@@ -223,5 +223,25 @@ private struct StepDots: View {
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 1), value: current)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(current.rawValue + 1) of \(WelcomeStep.allCases.count)")
+    }
+}
+
+/// The island's line when a new version of Daydream is ready: what, and the one button.
+struct UpdatePanel: View {
+    let offer: NotchModel.UpdateOffer
+    let later: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Daydream \(offer.version) is ready")
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .frame(height: 24, alignment: .leading)
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                WelcomeButton(title: "Later", prominent: false, action: later)
+                WelcomeButton(title: "Install…", prominent: true, action: offer.install)
+            }
+        }
+        .padding(.horizontal, 4)
     }
 }

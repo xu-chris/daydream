@@ -12,7 +12,12 @@
 #   • Without them the app is signed only for the machine that built it ("ad hoc"), and the
 #     image is named …-unsigned.dmg: macOS will warn before opening it.
 #
-# Prints the image's path on its last line.
+#   • With SPARKLE_PUBLIC_KEY the app is told where to look for new versions (the release's
+#     appcast.xml on GitHub) and which key their downloads must carry. With SPARKLE_PRIVATE_KEY
+#     as well, the image is signed with that key and appcast.xml is written next to it — the
+#     list of versions that installed copies of Daydream read.
+#
+# Everything to attach to the release ends up in build/release/. Prints the image's path last.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -37,8 +42,15 @@ else
     SUFFIX="-unsigned"
 fi
 
+REPOSITORY="${GITHUB_REPOSITORY:-$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')}"
+UPDATES=()
+if [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
+    UPDATES=("SPARKLE_FEED_URL=https://github.com/$REPOSITORY/releases/latest/download/appcast.xml" "SPARKLE_PUBLIC_KEY=$SPARKLE_PUBLIC_KEY")
+fi
+
+rm -rf "$OUT"
 xcodebuild -project Daydream.xcodeproj -scheme Daydream -configuration Release \
-    -derivedDataPath "$DERIVED" -quiet build "${SIGNING[@]}"
+    -derivedDataPath "$DERIVED" -quiet build "${SIGNING[@]}" "${UPDATES[@]}"
 
 APP="$DERIVED/Build/Products/Release/Daydream.app"
 codesign --verify --deep --strict "$APP"
@@ -57,6 +69,30 @@ if $NOTARIZE; then
     codesign --sign "$SIGNING_IDENTITY" --timestamp "$IMAGE"
     xcrun notarytool submit "$IMAGE" --key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait >&2
     xcrun stapler staple "$IMAGE" >&2
+fi
+
+# The list of versions for copies of Daydream already installed: this release, its download and
+# the signature that proves the download is ours.
+if [[ -n "${SPARKLE_PRIVATE_KEY:-}" ]]; then
+    SIGN="$DERIVED/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
+    SIGNATURE=$(print -r -- "$SPARKLE_PRIVATE_KEY" | "$SIGN" --ed-key-file - "$IMAGE")
+    cat > "$OUT/appcast.xml" <<APPCAST
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Daydream</title>
+    <item>
+      <title>Daydream $VERSION</title>
+      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+      <sparkle:version>$BUILD</sparkle:version>
+      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/$REPOSITORY/releases/tag/v$VERSION</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/$REPOSITORY/releases/download/v$VERSION/${IMAGE##*/}" $SIGNATURE type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
+APPCAST
 fi
 
 echo "$IMAGE"

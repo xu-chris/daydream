@@ -107,6 +107,8 @@ final class AppModel {
     private(set) var serverError: String?
     /// One-click connections to the coding assistants on this Mac.
     let clients: ClientSetup
+    /// Finds new versions of Daydream and installs them (see `Updates`).
+    let updates = Updates()
     /// A page of Settings to turn to (its position in the sidebar), for looking at a page from outside.
     var settingsPage: Int?
 
@@ -140,6 +142,13 @@ final class AppModel {
                 return await notch.snapshot(open: nil)
             case "ready":
                 return ReadyBubble.visible.flatMap(WindowSnapshot.jpeg)
+            case "update":
+                // What the island would say about a new version, for looking at it while building.
+                notch.offerUpdate("9.9") {}
+                try? await Task.sleep(for: .milliseconds(800))
+                let picture = await notch.snapshot(open: nil)
+                notch.offerUpdate(nil) {}
+                return picture
             case "chooser":
                 AppModel.shared.call.askWhomToCall()
                 try? await Task.sleep(for: .milliseconds(700))
@@ -163,6 +172,10 @@ final class AppModel {
             serverError = error.localizedDescription
         }
         watchForCallEnd(wasActive: false)
+        updates.changed = { [notch, updates] version in
+            notch.offerUpdate(version) { updates.install() }
+        }
+        updates.start()
         // Restarted mid-call (typically by an agent rebuilding Daydream): pick the call back up.
         call.resumeIfInterrupted()
         // The first launch starts with the welcome guide — unless a call is being picked back up.
@@ -235,6 +248,9 @@ struct MenuContent: View {
 
         Divider()
 
+        if app.updates.canCheck {
+            Button("Check for Updates…") { app.updates.check() }
+        }
         Button("Settings…") { app.showSettings() }
         .keyboardShortcut(",")
         Button("Welcome…") { app.showWelcome() }

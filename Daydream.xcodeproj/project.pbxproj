@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		DD0000000000000000000013 /* DaydreamCore in Frameworks */ = {isa = PBXBuildFile; productRef = DD0000000000000000000014 /* DaydreamCore */; };
+		DD0000000000000000000040 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = DD0000000000000000000041 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,6 +32,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DD0000000000000000000013 /* DaydreamCore in Frameworks */,
+				DD0000000000000000000040 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -84,6 +86,7 @@
 			name = Daydream;
 			packageProductDependencies = (
 				DD0000000000000000000014 /* DaydreamCore */,
+				DD0000000000000000000041 /* Sparkle */,
 			);
 			productName = Daydream;
 			productReference = DD0000000000000000000001 /* Daydream.app */;
@@ -115,6 +118,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				DD0000000000000000000015 /* XCLocalSwiftPackageReference "Packages/DaydreamCore" */,
+				DD0000000000000000000042 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = DD0000000000000000000008 /* Products */;
@@ -196,6 +200,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Daydream;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -228,6 +233,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Daydream;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -278,10 +284,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		DD0000000000000000000042 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		DD0000000000000000000014 /* DaydreamCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DaydreamCore;
+		};
+		DD0000000000000000000041 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DD0000000000000000000042 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

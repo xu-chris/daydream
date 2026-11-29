@@ -116,6 +116,12 @@ struct NotchView: View {
                 .foregroundStyle(.white.opacity(0.9))
                 .frame(width: 28, height: 22)
                 .accessibilityHidden(true)
+        } else if model.updateOffer(during: call) != nil {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.accept)
+                .frame(width: 28, height: 22)
+                .accessibilityHidden(true)
         } else {
             phaseLeftEar
         }
@@ -149,6 +155,8 @@ struct NotchView: View {
     private func rightEar(expanded: Bool) -> some View {
         if let welcome = model.welcome(during: call) {
             StripButton(symbol: "xmark", color: .white, help: "Close the welcome") { welcome.finish() }
+        } else if model.updateOffer(during: call) != nil {
+            StripButton(symbol: "xmark", color: .white, help: "Not now") { model.updateOffer = nil }
         } else {
             phaseRightEar(expanded: expanded)
         }
@@ -236,6 +244,8 @@ struct NotchView: View {
     private var panel: some View {
         if let welcome = model.welcome(during: call) {
             WelcomePanel(welcome: welcome)
+        } else if let offer = model.updateOffer(during: call) {
+            UpdatePanel(offer: offer) { model.updateOffer = nil }
         } else {
             phasePanel
         }

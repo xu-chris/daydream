@@ -84,6 +84,16 @@ Without further setup the attached image is named `…-unsigned.dmg`: it is sign
 
 With the first two the app is signed for download; with all five the image is also notarized and stapled.
 
+### Updates
+
+Released copies of Daydream look for new versions themselves ([Sparkle](https://sparkle-project.org)) and say so in the island. That needs a key pair of its own, made once:
+
+1. Run Sparkle's `generate_keys` (after a build it is at `.build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys`). It keeps the private key in your Keychain and prints the public one.
+2. Add the public key as the repository **variable** `SPARKLE_PUBLIC_KEY`.
+3. Export the private key (`generate_keys -x private-key.txt`), add its contents as the **secret** `SPARKLE_PRIVATE_KEY`, and delete the file.
+
+From then on every release carries `appcast.xml`, the signed list of versions, and its app reads `https://github.com/<owner>/<repo>/releases/latest/download/appcast.xml`. That address only answers while the repository is public — or the file is published somewhere else and the address in `Scripts/release-build.sh` changed to match. Builds without the key, and builds made on your own Mac, never update themselves.
+
 `Scripts/dmg.sh` builds the same disk image locally. Run once from your own terminal, it asks Finder to lay the window out and saves that layout as `Config/dmg-layout.DS_Store`; commit the file, and the images built for releases get the same window.
 
 Xcode Cloud can build the project too, but the release image comes from GitHub: that is where signing, notarizing and attaching are documented and reproducible. `ci_scripts/` keeps Xcode Cloud's builds on the same version numbers, and can attach its own archive to a release if its workflow is given a `GITHUB_TOKEN` (see the comments in `ci_scripts/ci_post_xcodebuild.sh`).

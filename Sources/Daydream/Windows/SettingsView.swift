@@ -155,6 +155,9 @@ private struct AboutSettings: View {
             .listRowBackground(Color.clear)
 
             Section("Help") {
+                if app.updates.canCheck {
+                    link("arrow.down.circle", "Check for Updates") { app.updates.check() }
+                }
                 link("hand.wave", "Welcome") { app.showWelcome() }
                 link("folder", "Call Transcripts") { reveal("Calls") }
                 link("doc.text.magnifyingglass", "Diagnostics Log") { reveal("daydream.log") }

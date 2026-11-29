@@ -123,12 +123,16 @@ jobs:
             echo "NOTARY_ISSUER=$NOTARY_ISSUER" >> "$GITHUB_ENV"
           fi
 
+      # With the update key (a repository variable for its public half, a secret for its private
+      # half) the build also knows where to look for new versions, and the release carries the
+      # signed list of versions that installed copies read.
       - name: Build the disk image
-        run: |
-          image=$(Scripts/release-build.sh "$VERSION" "$GITHUB_RUN_NUMBER" | tail -1)
-          echo "IMAGE=$image" >> "$GITHUB_ENV"
+        env:
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: Scripts/release-build.sh "$VERSION" "$GITHUB_RUN_NUMBER"
 
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "v$VERSION" "$IMAGE" --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "v$VERSION" build/release/* --repo "$GITHUB_REPOSITORY" --clobber

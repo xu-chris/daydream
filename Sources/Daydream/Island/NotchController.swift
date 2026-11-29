@@ -20,6 +20,19 @@ final class NotchModel {
     /// The first conversation with Daydream, while it is being held (see `Welcome`).
     var welcome: Welcome?
 
+    /// A new version of Daydream that is ready to be installed, while the island says so.
+    var updateOffer: UpdateOffer?
+
+    struct UpdateOffer {
+        var version: String
+        var install: () -> Void
+    }
+
+    /// The offer, when the island has nothing else to show.
+    func updateOffer(during call: CallManager) -> UpdateOffer? {
+        call.phase == .idle && welcome == nil && call.notice == nil ? updateOffer : nil
+    }
+
     /// The welcome, unless a call has taken the island over.
     func welcome(during call: CallManager) -> Welcome? { call.phase == .idle ? welcome : nil }
 
@@ -74,6 +87,7 @@ final class NotchModel {
     /// Whether a panel drops below the camera housing (otherwise the island is only a strip beside it).
     func isExpanded(_ call: CallManager) -> Bool {
         if welcome(during: call) != nil { return true }
+        if updateOffer(during: call) != nil { return true }
         return switch call.phase {
         case .active: expanded
         case .idle: call.notice != nil
@@ -128,6 +142,9 @@ final class NotchModel {
         guard presented else { return notchSize }
         if let welcome = welcome(during: call) {
             return CGSize(width: Self.welcomeWidth, height: notchSize.height + welcomeHeight(welcome))
+        }
+        if updateOffer(during: call) != nil {
+            return CGSize(width: 380, height: notchSize.height + 6 + 24 + 12 + 30 + Self.inset)
         }
         let strip = notchSize.height
         switch call.phase {
@@ -201,6 +218,7 @@ final class NotchController {
             _ = call.phase
             _ = call.notice
             _ = model.welcome
+            _ = model.updateOffer?.version
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()
@@ -223,7 +241,7 @@ final class NotchController {
 
     private func update() {
         watchForClicksElsewhere(call.phase == .choosing)
-        let visible = call.phase != .idle || call.notice != nil || model.welcome != nil
+        let visible = call.phase != .idle || call.notice != nil || model.welcome != nil || model.updateOffer != nil
         // A call that just connected opens as a full call window, then tucks itself away.
         let active = call.phase == .active
         if active, !wasActive {
@@ -245,7 +263,7 @@ final class NotchController {
                 panel.contentView?.layoutSubtreeIfNeeded()
                 Task { [weak self] in
                     try? await Task.sleep(for: .milliseconds(40))
-                    guard let self, self.call.phase != .idle || self.call.notice != nil || self.model.welcome != nil else { return }
+                    guard let self, self.call.phase != .idle || self.call.notice != nil || self.model.welcome != nil || self.model.updateOffer != nil else { return }
                     self.model.presented = true
                 }
             }
@@ -281,6 +299,11 @@ final class NotchController {
     }
 
     var isWelcoming: Bool { model.welcome != nil }
+
+    /// Says in the island that a new version is ready (nil takes the line away again).
+    func offerUpdate(_ version: String?, install: @escaping () -> Void) {
+        model.updateOffer = version.map { NotchModel.UpdateOffer(version: $0, install: install) }
+    }
 
     /// Opens the call window, or folds it back into the strip (from the menu bar item).
     func toggleExpanded() {
