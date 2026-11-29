@@ -329,6 +329,13 @@ final class CallManager {
         if let language, phase == .idle { audio.preview(language: language) }
     }
 
+    /// Says a line aloud while no call is running (the welcome's greeting).
+    func say(_ line: String) {
+        guard phase == .idle else { return }
+        voicesChanged()
+        audio.say(line, language: settings.language)
+    }
+
     // MARK: - The agents' side (MCP tools)
 
     /// An agent asks for a call. Rings, and returns as soon as the user has picked up (or not).

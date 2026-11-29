@@ -1,4 +1,5 @@
 import AppKit
+import DaydreamCore
 @preconcurrency import AVFoundation
 import Observation
 import SwiftUI
@@ -113,6 +114,13 @@ final class AppModel {
         SettingsWindow.show(app: self)
     }
 
+    /// The first conversation with Daydream, in the island: on first launch, and again on request.
+    func showWelcome(at step: WelcomeStep = .hello) {
+        notch.startWelcome(at: step, settings: settings, clients: clients)
+    }
+
+    var isWelcoming: Bool { notch.isWelcoming }
+
     /// During a call: opens the island, or folds it away.
     func toggleIsland() { notch.toggleExpanded() }
 
@@ -127,9 +135,9 @@ final class AppModel {
         let router = MCPRouter(call: call) { [notch] window, open, page in
             switch window {
             case "welcome":
-                Onboarding.show(app: AppModel.shared, page: page ?? 0)
-                try? await Task.sleep(for: .milliseconds(600))
-                return Onboarding.snapshot()
+                AppModel.shared.showWelcome(at: WelcomeStep(rawValue: page ?? 0) ?? .hello)
+                try? await Task.sleep(for: .milliseconds(900))
+                return await notch.snapshot(open: nil)
             case "ready":
                 return ReadyBubble.visible.flatMap(WindowSnapshot.jpeg)
             case "chooser":
@@ -159,7 +167,7 @@ final class AppModel {
         call.resumeIfInterrupted()
         // The first launch starts with the welcome guide — unless a call is being picked back up.
         if !settings.onboarded, call.phase == .idle {
-            Task { Onboarding.show(app: self) }
+            Task { self.showWelcome() }
         }
     }
 
@@ -229,7 +237,7 @@ struct MenuContent: View {
 
         Button("Settings…") { app.showSettings() }
         .keyboardShortcut(",")
-        Button("Welcome Guide…") { Onboarding.show(app: app) }
+        Button("Welcome…") { app.showWelcome() }
 
         Divider()
 

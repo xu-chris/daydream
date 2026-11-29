@@ -35,7 +35,8 @@ final class StatusItemController: NSObject {
 
     /// Says that Daydream is running, and where: at launch, and when it is opened again.
     func announce() {
-        guard app.call.phase == .idle else { return }
+        // Not over the welcome, which says the same and more.
+        guard app.call.phase == .idle, !app.isWelcoming else { return }
         bubble.show(below: item.button)
     }
 

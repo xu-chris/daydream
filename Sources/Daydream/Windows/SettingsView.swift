@@ -155,7 +155,7 @@ private struct AboutSettings: View {
             .listRowBackground(Color.clear)
 
             Section("Help") {
-                link("hand.wave", "Welcome Guide") { Onboarding.show(app: app) }
+                link("hand.wave", "Welcome") { app.showWelcome() }
                 link("folder", "Call Transcripts") { reveal("Calls") }
                 link("doc.text.magnifyingglass", "Diagnostics Log") { reveal("daydream.log") }
             }

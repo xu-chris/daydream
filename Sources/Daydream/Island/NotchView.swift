@@ -57,6 +57,7 @@ struct NotchView: View {
         .animation(island, value: size)
         .animation(island, value: expanded)
         .animation(island, value: call.phase)
+        .animation(island, value: model.welcome?.step)
         .animation(island, value: model.offset(for: call))
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
@@ -109,6 +110,19 @@ struct NotchView: View {
 
     @ViewBuilder
     private func leftEar(expanded: Bool) -> some View {
+        if model.welcome(during: call) != nil {
+            Image(systemName: "hand.wave.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 28, height: 22)
+                .accessibilityHidden(true)
+        } else {
+            phaseLeftEar
+        }
+    }
+
+    @ViewBuilder
+    private var phaseLeftEar: some View {
         switch call.phase {
         case .active:
             CallStatus(call: call)
@@ -133,6 +147,15 @@ struct NotchView: View {
 
     @ViewBuilder
     private func rightEar(expanded: Bool) -> some View {
+        if let welcome = model.welcome(during: call) {
+            StripButton(symbol: "xmark", color: .white, help: "Close the welcome") { welcome.finish() }
+        } else {
+            phaseRightEar(expanded: expanded)
+        }
+    }
+
+    @ViewBuilder
+    private func phaseRightEar(expanded: Bool) -> some View {
         switch call.phase {
         case .active:
             // Closed: the controls needed mid-call. Camera and screen sharing appear here while
@@ -211,6 +234,15 @@ struct NotchView: View {
 
     @ViewBuilder
     private var panel: some View {
+        if let welcome = model.welcome(during: call) {
+            WelcomePanel(welcome: welcome)
+        } else {
+            phasePanel
+        }
+    }
+
+    @ViewBuilder
+    private var phasePanel: some View {
         switch call.phase {
         case .ringing(let reason):
             Text(reason)

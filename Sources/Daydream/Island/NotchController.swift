@@ -17,6 +17,20 @@ final class NotchModel {
     var expanded = false
     /// False while the island is tucked back into the notch before the window hides.
     var presented = false
+    /// The first conversation with Daydream, while it is being held (see `Welcome`).
+    var welcome: Welcome?
+
+    /// The welcome, unless a call has taken the island over.
+    func welcome(during call: CallManager) -> Welcome? { call.phase == .idle ? welcome : nil }
+
+    static let welcomeWidth: CGFloat = 420
+
+    /// A title, a few words, and the button; the assistants to connect add their rows.
+    func welcomeHeight(_ welcome: Welcome) -> CGFloat {
+        let rows = welcome.step == .assistant ? welcome.assistants.count : 0
+        let list = rows == 0 ? 0 : CGFloat(rows) * Self.tileHeight + CGFloat(rows - 1) * Self.chooserRowSpacing + 10
+        return 6 + (welcome.step == .hello ? 34 : 24) + 4 + 50 + list + 30 + Self.inset
+    }
 
     static let canvas = CGSize(width: 560, height: 540)
     /// How wide each side of the island's top row has to be during a call. Closed, each side
@@ -44,12 +58,14 @@ final class NotchModel {
 
     /// Whether the island's two sides are sized to their content in this phase.
     func hasFittedEars(_ call: CallManager) -> Bool {
-        call.phase == .active || call.phase == .dialing || call.phase == .connecting
+        if welcome(during: call) != nil { return false }
+        return call.phase == .active || call.phase == .dialing || call.phase == .connecting
     }
 
     /// How far the island sits to the right of the notch's centre, so that the gap in its top
     /// row stays exactly over the camera housing when its two sides differ in width.
     func offset(for call: CallManager) -> CGFloat {
+        if welcome(during: call) != nil { return 0 }
         guard presented, hasFittedEars(call) else { return 0 }
         let ears = ears(for: call, expanded: expanded && call.phase == .active)
         return (ears.right - ears.left) / 2
@@ -57,7 +73,8 @@ final class NotchModel {
 
     /// Whether a panel drops below the camera housing (otherwise the island is only a strip beside it).
     func isExpanded(_ call: CallManager) -> Bool {
-        switch call.phase {
+        if welcome(during: call) != nil { return true }
+        return switch call.phase {
         case .active: expanded
         case .idle: call.notice != nil
         case .choosing: true
@@ -109,6 +126,9 @@ final class NotchModel {
 
     func size(for call: CallManager) -> CGSize {
         guard presented else { return notchSize }
+        if let welcome = welcome(during: call) {
+            return CGSize(width: Self.welcomeWidth, height: notchSize.height + welcomeHeight(welcome))
+        }
         let strip = notchSize.height
         switch call.phase {
         case .active:
@@ -180,6 +200,7 @@ final class NotchController {
         withObservationTracking {
             _ = call.phase
             _ = call.notice
+            _ = model.welcome
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()
@@ -202,7 +223,7 @@ final class NotchController {
 
     private func update() {
         watchForClicksElsewhere(call.phase == .choosing)
-        let visible = call.phase != .idle || call.notice != nil
+        let visible = call.phase != .idle || call.notice != nil || model.welcome != nil
         // A call that just connected opens as a full call window, then tucks itself away.
         let active = call.phase == .active
         if active, !wasActive {
@@ -224,7 +245,7 @@ final class NotchController {
                 panel.contentView?.layoutSubtreeIfNeeded()
                 Task { [weak self] in
                     try? await Task.sleep(for: .milliseconds(40))
-                    guard let self, self.call.phase != .idle || self.call.notice != nil else { return }
+                    guard let self, self.call.phase != .idle || self.call.notice != nil || self.model.welcome != nil else { return }
                     self.model.presented = true
                 }
             }
@@ -244,6 +265,22 @@ final class NotchController {
             }
         }
     }
+
+    /// Starts the first conversation with Daydream in the island.
+    func startWelcome(at step: WelcomeStep, settings: Settings, clients: ClientSetup) {
+        guard call.phase == .idle else { return }
+        let welcome = Welcome(startingAt: step, call: call, settings: settings, clients: clients) { [weak self] in
+            self?.model.welcome = nil
+        }
+        model.welcome = welcome
+        // Its first words come once the island is there to say them.
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if self.model.welcome === welcome { welcome.begin() }
+        }
+    }
+
+    var isWelcoming: Bool { model.welcome != nil }
 
     /// Opens the call window, or folds it back into the strip (from the menu bar item).
     func toggleExpanded() {
@@ -299,7 +336,7 @@ final class NotchController {
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
         view.cacheDisplay(in: view.bounds, to: bitmap)
         // Only the top part matters; the canvas below the island is empty.
-        let height = min(bitmap.pixelsHigh, Int(CGFloat(bitmap.pixelsHigh) * 0.62))
+        let height = min(bitmap.pixelsHigh, Int(CGFloat(bitmap.pixelsHigh) * 0.74))
         guard let image = bitmap.cgImage?.cropping(to: CGRect(x: 0, y: 0, width: bitmap.pixelsWide, height: height)) else { return nil }
         let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)

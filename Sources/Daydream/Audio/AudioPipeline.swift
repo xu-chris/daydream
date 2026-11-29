@@ -669,10 +669,14 @@ final class AudioPipeline {
 
     /// Plays a short sample outside of a call, so a voice can be judged before choosing it.
     func preview(language: String) {
-        guard engine == nil else { return }
-        let sample = language == "de"
+        say(language == "de"
             ? "Hallo, hier ist Claude. So klinge ich, wenn wir telefonieren."
-            : "Hi, this is Claude. This is how I sound when we talk."
+            : "Hi, this is Claude. This is how I sound when we talk.", language: language)
+    }
+
+    /// Speaks a line straight to the speakers, outside a call: the voice sample, the welcome.
+    func say(_ sample: String, language: String) {
+        guard engine == nil else { return }
         synthesizer.stopSpeaking(at: .immediate)
         systemVoice.cancel()
         if usesSystemVoice(for: language) {
