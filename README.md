@@ -68,12 +68,20 @@ Releases make themselves from the commits.
 
 1. Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: …`, `fix: …`).
 2. When CI has passed on `main`, the **Release** workflow works out the next version from the commits since the last release (`Scripts/release-plan.py`: `feat` → minor, `fix`/`perf` → patch, breaking → major), tags it and publishes a GitHub release with notes written from those commits. Pushes without a `feat`, `fix` or `perf` publish nothing.
-3. **Xcode Cloud** builds the tag. `ci_scripts/ci_pre_xcodebuild.sh` gives the build the tag's version; `ci_scripts/ci_post_xcodebuild.sh` packs the archived app as a disk image and attaches it to the release.
+3. The same workflow then builds the app on a macOS runner (`Scripts/release-build.sh`), packs it as a disk image and attaches it to the release.
 
-Xcode Cloud needs three things set up once, in its workflow:
+Without further setup the attached image is named `…-unsigned.dmg`: it is signed only for the machine that built it, and macOS warns before opening it. For an image that opens on any Mac, add these repository secrets (Settings → Secrets and variables → Actions):
 
-- a start condition for **tag changes** matching `v*`;
-- an **Archive** action for macOS, distributed with **Developer ID** (signed and notarized for download);
-- a secret environment variable **`GITHUB_TOKEN`**: a fine-grained personal access token for this repository with *Contents: read and write*.
+| Secret | What it is |
+|---|---|
+| `DEVELOPER_ID_P12` | Your *Developer ID Application* certificate with its private key, exported from Keychain Access as `.p12`, base64-encoded (`base64 -i certificate.p12 \| pbcopy`) |
+| `DEVELOPER_ID_P12_PASSWORD` | The password you gave the `.p12` when exporting it |
+| `NOTARY_KEY` | An App Store Connect API key (`.p8`, role Developer), base64-encoded |
+| `NOTARY_KEY_ID` | That key's ID |
+| `NOTARY_ISSUER` | The issuer ID shown above the keys in App Store Connect |
 
-`Scripts/dmg.sh` builds the same disk image locally. Run once from your own terminal, it asks Finder to lay the window out and saves that layout as `Config/dmg-layout.DS_Store`; commit the file, and CI's images get the same window.
+With the first two the app is signed for download; with all five the image is also notarized and stapled.
+
+`Scripts/dmg.sh` builds the same disk image locally. Run once from your own terminal, it asks Finder to lay the window out and saves that layout as `Config/dmg-layout.DS_Store`; commit the file, and the images built for releases get the same window.
+
+Xcode Cloud can build the project too, but the release image comes from GitHub: that is where signing, notarizing and attaching are documented and reproducible. `ci_scripts/` keeps Xcode Cloud's builds on the same version numbers, and can attach its own archive to a release if its workflow is given a `GITHUB_TOKEN` (see the comments in `ci_scripts/ci_post_xcodebuild.sh`).

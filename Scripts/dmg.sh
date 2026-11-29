@@ -34,7 +34,8 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-if [[ -d "$VOLUME" ]]; then
+# Finder finds the volume by its name, so only one may be open while it lays the window out.
+if ! $PLAIN && [[ -d "$VOLUME" ]]; then
     echo "A volume named $NAME is already open ($VOLUME). Eject it first." >&2
     exit 1
 fi
@@ -58,7 +59,13 @@ cp "$APP/Contents/Resources/AppIcon.icns" "$STAGING/.VolumeIcon.icns"
 
 # A writable draft first: the volume's icon and its window layout are written onto the volume itself.
 hdiutil create -volname "$NAME" -srcfolder "$STAGING" -fs HFS+ -format UDRW -quiet "$DRAFT"
-hdiutil attach "$DRAFT" -readwrite -noverify -noautoopen -quiet
+if $PLAIN; then
+    # Nobody needs to see it: mounted out of the way, whatever else is open.
+    VOLUME="$WORK/volume"
+    hdiutil attach "$DRAFT" -readwrite -noverify -noautoopen -nobrowse -mountpoint "$VOLUME" -quiet
+else
+    hdiutil attach "$DRAFT" -readwrite -noverify -noautoopen -quiet
+fi
 
 # The volume shows the app's icon instead of a plain drive.
 SetFile -a C "$VOLUME"

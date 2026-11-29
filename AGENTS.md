@@ -12,7 +12,7 @@ The app's sources are grouped by what they do under `Sources/Daydream`: `App` (e
 
 Commit subjects follow Conventional Commits: `type(scope): what changed`, in lower case and the imperative — `feat: ask whom to call in the island`, `fix(server): answer when the app restarts`. The types are `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`; add `!` after the type (or a `BREAKING CHANGE:` footer) for a change that breaks what people rely on. One commit per coherent change, so that each line in the release notes says one thing.
 
-This is what releases are made from. After CI passes on `main`, the Release workflow runs `Scripts/release-plan.py`: a `feat` since the last release makes a minor one, a `fix` or `perf` a patch, a breaking change a major; it tags `vX.Y.Z` and publishes a GitHub release whose notes are these commit subjects. Xcode Cloud builds the tag and attaches the disk image (`ci_scripts/`). The version in the project file is a placeholder; never bump it by hand.
+This is what releases are made from. After CI passes on `main`, the Release workflow runs `Scripts/release-plan.py`: a `feat` since the last release makes a minor one, a `fix` or `perf` a patch, a breaking change a major; it tags `vX.Y.Z` and publishes a GitHub release whose notes are these commit subjects. The same workflow then builds the app (`Scripts/release-build.sh`) and attaches its disk image. The version in the project file is a placeholder; never bump it by hand.
 
 ## Design rules
 
