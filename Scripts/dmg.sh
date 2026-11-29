@@ -81,7 +81,7 @@ tell application "Finder"
         set toolbar visible of container window to false
         set statusbar visible of container window to false
         set pathbar visible of container window to false
-        set the bounds of container window to {240, 160, 900, 588}
+        set sidebar width of container window to 0
         set layout to the icon view options of container window
         set arrangement of layout to not arranged
         set icon size of layout to 104
@@ -89,9 +89,24 @@ tell application "Finder"
         set background picture of layout to file ".background:background.tiff"
         set position of item "$NAME.app" of container window to {180, 170}
         set position of item "Applications" of container window to {480, 170}
+        -- What only shows for people who have Finder show hidden files goes below the fold.
+        set position of item ".background" of container window to {180, 560}
+        set position of item ".VolumeIcon.icns" of container window to {480, 560}
+        -- The size last, and once more after Finder has settled: set while the toolbar is
+        -- still going away, the window keeps the toolbar's minimum width.
+        delay 1
+        set the bounds of container window to {240, 160, 900, 588}
         update without registering applications
         delay 1
         close
+        open
+        delay 1
+        set the bounds of container window to {240, 160, 900, 588}
+        update without registering applications
+        delay 1
+        set result to the bounds of container window
+        close
+        return result
     end tell
 end tell
 APPLESCRIPT
