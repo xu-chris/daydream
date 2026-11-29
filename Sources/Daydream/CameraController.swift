@@ -70,6 +70,21 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pixels = sampleBuffer.imageBuffer else { return }
         lock.withLock { latest = pixels }
+
+        guard lock.withLock({ collector != nil }) else { return }
+        let image = CIImage(cvPixelBuffer: pixels)
+        guard let copy = context.createCGImage(image, from: image.extent) else { return }
+        let finished = lock.withLock { () -> Collector? in
+            guard var running = collector else { return nil }
+            running.frames.append(copy)
+            if running.frames.count >= running.wanted {
+                collector = nil
+                return running
+            }
+            collector = running
+            return nil
+        }
+        finished?.continuation.resume(returning: finished?.frames ?? [])
     }
 
     /// Width over height of what the camera delivers, once a frame has arrived.
@@ -103,6 +118,44 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         }
         return result
     }
+
+    /// The next few frames, each as a picture of its own (the camera reuses its buffers, so
+    /// frames can't simply be held on to). Several frames of a still page can be averaged into
+    /// one that is far less grainy than any single frame.
+    func burst(_ count: Int) async -> [CGImage] {
+        await withCheckedContinuation { continuation in
+            lock.withLock {
+                // One burst at a time; a second request while one is running gets what is there.
+                if let running = collector {
+                    running.continuation.resume(returning: running.frames)
+                }
+                burstCount += 1
+                collector = Collector(id: burstCount, wanted: count, continuation: continuation)
+            }
+            let id = lock.withLock { burstCount }
+            // The camera may stop delivering (switched off, unplugged): don't wait for ever.
+            queue.asyncAfter(deadline: .now() + 1.5) { [self] in
+                let stalled = lock.withLock { () -> Collector? in
+                    guard let running = collector, running.id == id else { return nil }
+                    collector = nil
+                    return running
+                }
+                stalled?.continuation.resume(returning: stalled?.frames ?? [])
+            }
+        }
+    }
+
+    private struct Collector {
+        var id: Int
+        var wanted: Int
+        var frames: [CGImage] = []
+        var continuation: CheckedContinuation<[CGImage], Never>
+    }
+
+    /// Guarded by `lock`.
+    private var collector: Collector?
+    /// Guarded by `lock`.
+    private var burstCount = 0
 
     /// The most recent frame as JPEG, scaled so its longest side is at most `maxDimension`.
     func snapshotJPEG(maxDimension: CGFloat = 1280) -> Data? {

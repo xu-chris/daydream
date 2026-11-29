@@ -266,6 +266,19 @@ private struct VoiceSettings: View {
                 Text("The voice chosen in System Settings → Accessibility → Spoken Content — including Siri voices, which apps cannot select themselves.")
             }
 
+            Section {
+                let installed = VoiceEngines.installed
+                Picker("Spoken by", selection: $settings.voiceEngine) {
+                    Text("Automatic").tag("auto")
+                    Text(installed.claude ? "Claude" : "Claude (not installed)").tag("claude")
+                    Text(installed.codex ? "Codex" : "Codex (not installed)").tag("codex")
+                }
+            } header: {
+                Text("What It Says")
+            } footer: {
+                Text("The words come from the assistant on this Mac: Claude Code or Codex, through your sign-in there. One of the two is enough. A call picks up the change when it next starts.")
+            }
+
             Section("Or Choose a Voice") {
                 voicePicker("Deutsch", language: "de", selection: $settings.voiceDE)
                 voicePicker("English", language: "en", selection: $settings.voiceEN)

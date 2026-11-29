@@ -170,7 +170,8 @@ final class CallManager {
     @ObservationIgnored private let audio = AudioPipeline()
     @ObservationIgnored private let transcriber = LiveTranscriber()
     @ObservationIgnored private let chimes = Chimes()
-    @ObservationIgnored private let brain = VoiceBrain()
+    /// The voice of the call; which assistant speaks is settled when a call starts.
+    @ObservationIgnored private var brain: any VoiceEngine = VoiceBrain()
     /// Rung whenever something a waiter might be waiting for has changed.
     @ObservationIgnored private let changed = Signal()
 
@@ -421,9 +422,10 @@ final class CallManager {
     }
 
     /// The agent speaks: the voice passes this on at the next gap in the conversation.
-    func tell(_ message: String, session: String?) -> ToolOutput {
+    func tell(_ message: String, session: String?, client: String) -> ToolOutput {
         let message = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return ToolOutput(text: "Nothing to say.", isError: true) }
+        adoptReturningOwner(session, client: client)
         if let owner, let session, owner != session {
             let other = chats.first { $0.id == owner }?.title ?? "another chat"
             return ToolOutput(text: "The user is on a call with \(other), not with you. Wait with `listen` until they call this chat.", isError: true)
@@ -439,8 +441,9 @@ final class CallManager {
     }
 
     /// The agent says what it is doing right now; the island shows it until it listens again.
-    func showActivity(named name: String, label: String, session: String?) -> ToolOutput {
+    func showActivity(named name: String, label: String, session: String?, client: String) -> ToolOutput {
         guard phase == .active else { return ToolOutput(text: "No call is in progress.", isError: true) }
+        adoptReturningOwner(session, client: client)
         if let owner, let session, owner != session {
             return ToolOutput(text: "The user is on a call with another chat.", isError: true)
         }
@@ -467,6 +470,21 @@ final class CallManager {
         return Date.now.timeIntervalSince(lastListenAt) < 240
     }
 
+    /// After Daydream restarts mid-call, the chat the call belongs to comes back under a new
+    /// session id. `listen` recognises it by its name; `tell` and `show_activity` carry no name,
+    /// so until it has listened again the same assistant speaking up is taken to be that chat —
+    /// otherwise its first words after the restart ("I'm back, here is what I did") are refused.
+    private func adoptReturningOwner(_ session: String?, client: String) {
+        guard let session, let awaited = ownerAwaited, let old = owner, old != session,
+              chats.first(where: { $0.id == old })?.client == client,
+              !chats.contains(where: { $0.id == session }) else { return }
+        if let pending = feeds.removeValue(forKey: old) { feeds[session] = pending }
+        chats.removeAll { $0.id == old }
+        chats.append(Chat(id: session, name: awaited, client: client, lastSeen: .now))
+        owner = session
+        ownerAwaited = nil
+    }
+
     /// Notes that a chat is alive (and, with `waiting`, that one of its `listen` calls began or ended).
     private func touch(_ session: String, name: String?, client: String, waiting delta: Int = 0) {
         let name = name?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -488,6 +506,26 @@ final class CallManager {
         if session == owner { ownerAwaited = nil }
         // Chats that went away long ago don't need remembering (the open call's chat always does).
         chats.removeAll { $0.waiting == 0 && $0.id != owner && Date.now.timeIntervalSince($0.lastSeen) > 1800 }
+    }
+
+    /// A careful look at what the camera shows right now (see `CloseLook`).
+    func lookClosely(region: CGRect?, enhance: Bool) async -> ToolOutput {
+        guard cameraRunning else {
+            return ToolOutput(text: "The camera is off, so there is nothing to look at. Ask the user to turn it on.", isError: true)
+        }
+        let frames = await camera.burst(8)
+        guard !frames.isEmpty else {
+            return ToolOutput(text: "The camera isn't delivering a picture right now. Try again in a moment.", isError: true)
+        }
+        let result = await CloseLook.examine(frames, region: region, enhance: enhance)
+        let size = "\(Int(result.nativeSize.width))×\(Int(result.nativeSize.height))"
+        let layout = region == nil
+            ? "First the whole view, then its four quarters (top left, top right, bottom left, bottom right), each enlarged."
+            : "The part you asked for, enlarged."
+        let text = result.text.isEmpty
+            ? "The Mac's text recognition found no writing it could read."
+            : "What the Mac's text recognition reads (handwriting is often misread; trust the pictures over it):\n" + result.text.joined(separator: "\n")
+        return ToolOutput(text: "The camera's view at full size (\(size)), \(frames.count) frames averaged\(enhance ? " and cleaned up for reading" : ""). \(layout) If the page was moving the picture is smeared: look again.\n\n\(text)", images: result.images)
     }
 
     func status() -> ToolOutput {
@@ -526,9 +564,16 @@ final class CallManager {
     /// ready to be spoken the moment the call connects.
     private func startBrain(briefing: String?, caller: String?) -> Bool {
         do {
+            // A voice left over from the last call must not keep running beside a different one.
+            let engine = try VoiceEngines.make(preferred: settings.voiceEngine)
+            if engine.name != brain.name {
+                brain.stop()
+                brain = engine
+            }
+            // Calling the voice alone, it is whoever speaks; a chat keeps its own name.
+            if owner == nil, caller == nil { peerName = brain.name }
             try brain.start(
-                systemPrompt: VoicePrompt.system(language: language, briefing: briefing, caller: caller),
-                model: UserDefaults.standard.string(forKey: "voiceModel") ?? "haiku",
+                systemPrompt: VoicePrompt.system(language: language, briefing: briefing, caller: caller, name: caller ?? brain.name),
                 folder: settings.callFolder
             )
             let first = resumeContext.map { VoicePrompt.resumeCue(conversation: $0) } ?? VoicePrompt.greetingCue

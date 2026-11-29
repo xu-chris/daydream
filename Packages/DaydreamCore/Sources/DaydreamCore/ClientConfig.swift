@@ -79,6 +79,36 @@ public nonisolated enum ClientConfig {
         return result + Data("\n".utf8)
     }
 
+    // MARK: Clients that start a program — Claude's desktop app
+
+    /// The program the client would start for Daydream, if it has an entry.
+    public static func jsonCommand(_ data: Data, key: String = "mcpServers") -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let servers = root[key] as? [String: Any],
+              let entry = servers[serverName] as? [String: Any] else { return nil }
+        return entry["command"] as? String
+    }
+
+    /// The file with Daydream entered as a program to start (everything else kept), or nil if
+    /// it already says exactly that. Unlike an address, the path changes when the app is moved,
+    /// so an existing entry is brought up to date rather than left alone.
+    public static func json(settingCommand command: String, arguments: [String], in data: Data?, key: String = "mcpServers") throws(Problem) -> Data? {
+        var root: [String: Any] = [:]
+        if let data, !data.allSatisfy({ $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 }) {
+            guard let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw .unreadable }
+            root = existing
+        }
+        var servers = root[key] as? [String: Any] ?? [:]
+        if let entry = servers[serverName] as? [String: Any],
+           entry["command"] as? String == command, entry["args"] as? [String] == arguments { return nil }
+        servers[serverName] = ["command": command, "args": arguments] as [String: Any]
+        root[key] = servers
+        guard let result = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else {
+            throw .unreadable
+        }
+        return result + Data("\n".utf8)
+    }
+
     /// What to paste into a client that has to be set up by hand.
     public static func snippet(url: String, shape: JSONShape = JSONShape()) -> String {
         let type = shape.type.map { "\n      \"type\": \"\($0)\"," } ?? ""

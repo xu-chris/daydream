@@ -136,6 +136,9 @@ struct NotchView: View {
                 .padding(.horizontal, model.stripPadding(expanded: expanded && call.phase == .active))
                 .contentShape(Rectangle())
                 .onTapGesture { if call.phase == .active { model.expanded.toggle() } }
+                // During a call the strip opens and closes the island: the pointer says so.
+                .pointerStyle(call.phase == .active ? .link : .default)
+                .help(call.phase == .active ? (model.expanded ? "Close" : "Open the call") : "")
 
                 if expanded {
                     panel
@@ -299,7 +302,7 @@ struct NotchView: View {
         case .active:
             callWindow
         case .choosing:
-            ChatChooser(call: call)
+            ChatChooser(call: call, model: model)
         case .idle:
             Text(call.notice ?? "")
                 .font(.system(size: 12.5, weight: .medium))
@@ -408,9 +411,11 @@ struct NotchView: View {
     /// What the agent is doing in the background, in its own words.
     private var activityBubble: some View {
         HStack(spacing: 6) {
-            Image(systemName: activitySymbol)
-                .font(.system(size: 11, weight: .semibold))
-                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+            // The same calm bars as beside the notch, moving the way that kind of work does —
+            // rather than a symbol that glows on and off.
+            LevelBars(mode: .working(call.agentActivity ?? .working))
+                .scaleEffect(0.8)
+                .frame(width: 18, height: 13)
             Text(workLabel)
                 .font(.system(size: 11.5, weight: .medium))
                 .lineLimit(1)
@@ -434,16 +439,6 @@ struct NotchView: View {
         case .reading: return "Reading…"
         case .building: return "Building…"
         case .working, nil: return "Working on it…"
-        }
-    }
-
-    private var activitySymbol: String {
-        switch call.agentActivity {
-        case .thinking: "brain"
-        case .searching: "magnifyingglass"
-        case .reading: "doc.text"
-        case .building: "hammer.fill"
-        case .working, nil: "sparkles"
         }
     }
 
@@ -817,24 +812,22 @@ private struct SoftReveal: TextRenderer, Animatable {
 /// With no chat waiting it says how one gets there, instead of quietly calling nobody.
 private struct ChatChooser: View {
     let call: CallManager
+    let model: NotchModel
 
     var body: some View {
         let chats = call.reachableChats
+        let setup = model.clients
+        let connected = setup.anyConnected
         VStack(alignment: .leading, spacing: 0) {
-            Text(chats.isEmpty ? "No chat is waiting for your call" : "Who do you want to call?")
+            Text(!chats.isEmpty ? "Who do you want to call?"
+                 : connected ? "No chat is waiting for your call"
+                 : "Connect an assistant first")
                 .font(.system(size: 13, weight: .semibold))
                 .frame(height: 18)
                 .padding(.bottom, 10)
                 .padding(.leading, 4)
 
-            if chats.isEmpty {
-                Text("In the chat you want to talk to, say “wait for my call”. It then shows up here, and what you say on the call reaches it.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 4)
-                    .frame(height: NotchModel.chooserHintHeight, alignment: .top)
-            } else {
+            if !chats.isEmpty {
                 let rows = VStack(spacing: NotchModel.chooserRowSpacing) {
                     ForEach(chats) { chat in
                         ChooserRow(symbol: "bubble.left.and.text.bubble.right.fill",
@@ -849,6 +842,26 @@ private struct ChatChooser: View {
                 } else {
                     rows
                 }
+            } else if connected {
+                hint("In the chat you want to talk to, say “wait for my call”. It then shows up here, and what you say on the call reaches it.")
+                    .frame(height: NotchModel.chooserHintHeight, alignment: .top)
+            } else {
+                // Nothing can follow a call yet: offer what would, right where the call was asked for.
+                hint("Daydream talks to the assistant you code with. Connect one, then tell a chat to wait for your call.")
+                    .frame(height: 40, alignment: .top)
+                VStack(spacing: NotchModel.chooserRowSpacing) {
+                    ForEach(model.assistantsToConnect(for: call)) { client in
+                        ChooserRow(symbol: client.symbol, title: client.name, detail: "On this Mac", trailing: .label("Connect")) {
+                            call.cancelChoosing()
+                            Task { await setup.act(on: client) }
+                        }
+                    }
+                    ChooserRow(symbol: "ellipsis.circle", title: "All assistants", detail: "Open Daydream's settings", trailing: .symbol("chevron.right"), quiet: true) {
+                        call.cancelChoosing()
+                        AppModel.shared.settingsPage = 3
+                        AppModel.shared.showSettings()
+                    }
+                }
             }
 
             ChooserRow(symbol: "waveform",
@@ -857,6 +870,15 @@ private struct ChatChooser: View {
                        quiet: true) { call.choose(chat: nil) }
                 .padding(.top, NotchModel.chooserRowSpacing)
         }
+        .onAppear { setup.refresh() }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(.white.opacity(0.7))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
     }
 }
 
@@ -864,10 +886,21 @@ private struct ChooserRow: View {
     var symbol: String
     var title: String
     var detail: String
+    /// What the row does, shown at its end: place a call, or something named.
+    enum Trailing { case call, label(String), symbol(String) }
+    var trailing = Trailing.call
     /// The fallback choice sits back a little from the chats.
     var quiet = false
     var action: () -> Void
     @State private var hovering = false
+
+    private var accessibilityTitle: String {
+        switch trailing {
+        case .call: "Call \(title)"
+        case .label(let verb): "\(verb) \(title)"
+        case .symbol: title
+        }
+    }
 
     var body: some View {
         Button(action: action) {
@@ -881,11 +914,25 @@ private struct ChooserRow: View {
                     Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }
                 Spacer(minLength: 6)
-                Image(systemName: "phone.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 22)
-                    .background(Theme.accept.opacity(quiet ? 0.55 : 1), in: Capsule())
+                switch trailing {
+                case .call:
+                    Image(systemName: "phone.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 22)
+                        .background(Theme.accept.opacity(quiet ? 0.55 : 1), in: Capsule())
+                case .label(let text):
+                    Text(text)
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .frame(height: 22)
+                        .background(Theme.mine, in: Capsule())
+                case .symbol(let name):
+                    Image(systemName: name)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .frame(width: 30, height: 22)
+                }
             }
             .padding(.horizontal, 10)
             .frame(height: NotchModel.tileHeight)
@@ -897,7 +944,7 @@ private struct ChooserRow: View {
         .buttonStyle(PressFeedback())
         .onHover { hovering = $0 }
         .pointerStyle(.link)
-        .accessibilityLabel("Call \(title)")
+        .accessibilityLabel(accessibilityTitle)
         .accessibilityHint(detail)
     }
 }

@@ -3,7 +3,22 @@ import AppKit
 import Observation
 import SwiftUI
 
+/// Daydream starts in one of two ways: as the menu bar app, or — when an assistant runs it with
+/// `mcp` — as a go-between that speaks to the app already running (see `StdioBridge`).
 @main
+enum Launcher {
+    static func main() {
+        guard CommandLine.arguments.dropFirst().first == StdioBridge.argument else { return DaydreamApp.main() }
+        // Writing to an assistant that has gone away must not kill the process mid-message.
+        signal(SIGPIPE, SIG_IGN)
+        Task {
+            await StdioBridge.run()
+            exit(0)
+        }
+        dispatchMain()
+    }
+}
+
 struct DaydreamApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
@@ -83,7 +98,7 @@ final class AppModel {
     let call: CallManager
     private(set) var serverError: String?
     /// One-click connections to the coding assistants on this Mac.
-    @ObservationIgnored private(set) lazy var clients = ClientSetup(url: settings.mcpURL)
+    let clients: ClientSetup
     /// Opens the Settings window (see `MenuBarLabel`).
     @ObservationIgnored var openSettingsWindow: (() -> Void)?
 
@@ -101,7 +116,8 @@ final class AppModel {
 
     private init() {
         call = CallManager(settings: settings)
-        notch = NotchController(call: call, settings: settings)
+        clients = ClientSetup(url: settings.mcpURL)
+        notch = NotchController(call: call, settings: settings, clients: clients)
 
         let router = MCPRouter(call: call) { [notch] window, open, page in
             switch window {

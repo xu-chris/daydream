@@ -179,8 +179,8 @@ struct OnboardingView: View {
                     ClientSetupList(setup: app.clients, compact: true)
                         .padding(12)
                         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    if ClaudeCLI.find() == nil {
-                        Label("Claude Code isn't installed on this Mac yet. Daydream's voice needs it too.", systemImage: "exclamationmark.triangle")
+                    if ClaudeCLI.find() == nil, CodexCLI.find() == nil {
+                        Label("Neither Claude Code nor Codex is installed on this Mac yet. Daydream's voice needs one of them.", systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(.orange)
                     }
                 }

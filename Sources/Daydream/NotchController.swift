@@ -6,6 +6,11 @@ import SwiftUI
 /// Geometry shared by the notch window and its SwiftUI content.
 @MainActor @Observable
 final class NotchModel {
+    /// Which assistants are connected: decides what the island offers before a call.
+    let clients: ClientSetup
+
+    init(clients: ClientSetup) { self.clients = clients }
+
     var notchSize = CGSize(width: 190, height: 32)
     var hovered = false
     /// The call window is open (as opposed to the slim strip beside the notch).
@@ -67,13 +72,30 @@ final class NotchModel {
     /// The words shown instead of a list when no chat is waiting.
     static let chooserHintHeight: CGFloat = 58
 
-    /// The question "whom to call": a heading, a row per waiting chat (or a hint how a chat gets
-    /// there), and the voice alone.
+    /// How many assistants the island offers to connect when none is connected yet.
+    static let chooserSetupRows = 3
+
+    /// Assistants to offer for connecting, when someone tries to call before connecting any.
+    func assistantsToConnect(for call: CallManager) -> [ClientSetup.Client] {
+        let setup = clients
+        guard call.reachableChats.isEmpty, !setup.anyConnected else { return [] }
+        return Array(setup.toConnect.prefix(Self.chooserSetupRows))
+    }
+
+    /// The question "whom to call": a heading, a row per waiting chat — or a hint how a chat gets
+    /// there, or, with no assistant connected at all, the ones that can be — and the voice alone.
     func chooserHeight(for call: CallManager) -> CGFloat {
         let chats = min(call.reachableChats.count, CallChoice.visibleChats)
-        let list = chats == 0
-            ? Self.chooserHintHeight
-            : CGFloat(chats) * Self.tileHeight + CGFloat(chats - 1) * Self.chooserRowSpacing
+        let list: CGFloat
+        if chats > 0 {
+            list = CGFloat(chats) * Self.tileHeight + CGFloat(chats - 1) * Self.chooserRowSpacing
+        } else if clients.anyConnected {
+            list = Self.chooserHintHeight
+        } else {
+            // A shorter hint, the assistants, and the way to all of them.
+            let rows = assistantsToConnect(for: call).count + 1
+            list = 40 + CGFloat(rows) * (Self.tileHeight + Self.chooserRowSpacing) - Self.chooserRowSpacing
+        }
         return 6 + 18 + 10 + list + Self.chooserRowSpacing + Self.tileHeight + Self.inset
     }
     /// Space between the island's visible edge and its content, at the sides and the bottom.
@@ -110,7 +132,7 @@ final class NotchModel {
 @MainActor
 final class NotchController {
     private let call: CallManager
-    private let model = NotchModel()
+    private let model: NotchModel
     private let panel: NSPanel
     private var tracker: Task<Void, Never>?
     private var hideTask: Task<Void, Never>?
@@ -119,8 +141,9 @@ final class NotchController {
     /// The call window folds away once the pointer has been elsewhere this long.
     private var collapseAt = Date.distantFuture
 
-    init(call: CallManager, settings: Settings) {
+    init(call: CallManager, settings: Settings, clients: ClientSetup) {
         self.call = call
+        model = NotchModel(clients: clients)
 
         panel = NotchPanel(
             contentRect: NSRect(origin: .zero, size: NotchModel.canvas),
@@ -146,6 +169,7 @@ final class NotchController {
             _ = call.phase
             _ = call.notice
             _ = call.reachableChats.count
+            _ = model.clients.status
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()

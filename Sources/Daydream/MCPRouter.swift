@@ -182,13 +182,21 @@ final class MCPRouter {
             return await call.listen(timeout: seconds("timeout_seconds", default: 240, max: 3600),
                                      session: session, name: arguments["chat_name"] as? String, client: peer)
         case "tell":
-            return call.tell(arguments["message"] as? String ?? "", session: session)
+            return call.tell(arguments["message"] as? String ?? "", session: session, client: peer)
         case "last_call":
             return call.lastCallOutput()
         case "show_activity":
-            return call.showActivity(named: arguments["activity"] as? String ?? "", label: arguments["label"] as? String ?? "", session: session)
+            return call.showActivity(named: arguments["activity"] as? String ?? "", label: arguments["label"] as? String ?? "", session: session, client: peer)
         case "call_status":
             return call.status()
+        case "look_closely":
+            var region: CGRect?
+            if let part = arguments["region"] as? [String: Any],
+               let x = (part["x"] as? NSNumber)?.doubleValue, let y = (part["y"] as? NSNumber)?.doubleValue,
+               let width = (part["width"] as? NSNumber)?.doubleValue, let height = (part["height"] as? NSNumber)?.doubleValue {
+                region = CGRect(x: x, y: y, width: width, height: height)
+            }
+            return await call.lookClosely(region: region, enhance: arguments["enhance"] as? Bool ?? true)
         case "look_at_island":
             let window = arguments["window"] as? String ?? "island"
             guard let image = await snapshot(window, arguments["open"] as? Bool, (arguments["page"] as? NSNumber)?.intValue) else {
@@ -218,7 +226,7 @@ final class MCPRouter {
                  ],
                  required: ["reason", "briefing"]),
             tool("listen",
-                 "Your ear on the call. Blocks until the user has said or shown something new (or a call has started or ended), then returns it with images of what they pointed at and the current camera view. Call it in a loop for as long as the call is open, acting between calls. Also waits for the user to start a call when none is running.",
+                 "Call this when the user says \"wait for my call\" (\"warte auf meinen Anruf\") or asks you to be reachable on Daydream: it is the only way this chat can be called, so answering in words alone leaves them unable to reach you. Your ear on the call. Blocks until the user has said or shown something new (or a call has started or ended), then returns it with images of what they pointed at and the current camera view. Call it in a loop for as long as the call is open, acting between calls. Also waits for the user to start a call when none is running.",
                  [
                     "timeout_seconds": ["type": "number", "description": "How long to wait for something new (default 240)."],
                     "chat_name": ["type": "string", "description": "Two or three words naming what this chat is working on, e.g. the project (\"Daydream\"). The user sees it in Daydream's Call menu and picks the chat they want to talk to. Always pass it."],
@@ -241,6 +249,14 @@ final class MCPRouter {
                     "window": ["type": "string", "enum": ["island", "welcome", "settings", "chooser"], "description": "Which of Daydream's own windows to look at (default: the island). \"welcome\" and \"settings\" open that window first; \"chooser\" shows the island asking whom to call."],
                     "open": ["type": "boolean", "description": "Island, during a call: open (true) or close (false) it for the picture. Omit to leave it as it is."],
                     "page": ["type": "number", "description": "Welcome guide: which page to show, 0–4. Settings: which section, 0–4."],
+                 ]),
+            tool("look_closely",
+                 "Look carefully at what the user's camera shows right now: for reading handwriting, small print or fine detail in a sketch. The pictures that arrive with `listen` are small; this one comes at the camera's full size, cleaned up so that pale pencil reads as dark strokes, as an overview plus four enlarged quarters, together with what the Mac's own text recognition makes of it. Use it whenever the user refers to something written or drawn that you can't make out — don't guess at writing you can't read.",
+                 [
+                    "region": ["type": "object",
+                               "description": "Only this part of the view, enlarged: fractions of the picture from its top-left corner, e.g. {\"x\":0.5,\"y\":0,\"width\":0.5,\"height\":0.4} for the top of the right half. Omit for everything.",
+                               "properties": ["x": ["type": "number"], "y": ["type": "number"], "width": ["type": "number"], "height": ["type": "number"]] as [String: Any]] as [String: Any],
+                    "enhance": ["type": "boolean", "description": "Clean the picture up for reading (default true). Pass false to see true colours."],
                  ]),
             tool("call_status", "Whether a call is in progress, ringing or idle, and which of camera / screen sharing are on."),
         ]

@@ -22,8 +22,50 @@ enum ClaudeCLI {
 /// session open for the length of the call (through the `claude` CLI's streaming JSON mode, using
 /// the user's existing login). What the user says goes in as it is transcribed; the reply
 /// streams back token by token and is spoken sentence by sentence while it is still being written.
+/// What a call needs from the voice, whichever assistant provides it.
 @MainActor
-final class VoiceBrain {
+protocol VoiceEngine: AnyObject {
+    /// Who the voice is to the user: "Claude", "Codex".
+    var name: String { get }
+    func start(systemPrompt: String, folder: String) throws
+    /// Sends what the user said (with what they showed) and returns the reply as it is written.
+    func send(text: String, images: [Data]) -> AsyncStream<VoiceBrain.Event>
+    /// Stops the reply being written right now (the user started talking).
+    func interrupt()
+    /// Gives up on the reply being waited for (nothing came back in time).
+    func giveUp(_ message: String)
+    func stop()
+}
+
+/// Which assistant speaks on a call. Daydream needs one of them installed and signed in, not a
+/// particular one.
+@MainActor
+enum VoiceEngines {
+    struct NoneInstalled: LocalizedError {
+        var errorDescription: String? { "Daydream needs Claude Code or Codex on this Mac for its voice. Install one and sign in, then call again." }
+    }
+
+    /// The engine to use: the one chosen in Settings if it is installed, otherwise whichever is.
+    static func make(preferred: String) throws -> any VoiceEngine {
+        let claude = ClaudeCLI.find() != nil
+        let codex = CodexCLI.find() != nil
+        switch preferred {
+        case "codex" where codex: return CodexVoice()
+        case "claude" where claude: return VoiceBrain()
+        default:
+            if claude { return VoiceBrain() }
+            if codex { return CodexVoice() }
+            throw NoneInstalled()
+        }
+    }
+
+    static var installed: (claude: Bool, codex: Bool) { (ClaudeCLI.find() != nil, CodexCLI.find() != nil) }
+}
+
+@MainActor
+final class VoiceBrain: VoiceEngine {
+    let name = "Claude"
+
     enum Event: Sendable {
         case text(String)
         case done(interrupted: Bool)
@@ -45,7 +87,8 @@ final class VoiceBrain {
     private var queued: [String: Any]?
     private var queueTimeout: Task<Void, Never>?
 
-    func start(systemPrompt: String, model: String, folder: String) throws {
+    func start(systemPrompt: String, folder: String) throws {
+        let model = UserDefaults.standard.string(forKey: "voiceModel") ?? "haiku"
         stop()
         guard let executable = ClaudeCLI.find() else { throw ClaudeCLI.Missing() }
 
@@ -209,7 +252,7 @@ final class VoiceBrain {
         current = nil
     }
 
-    private nonisolated static func logErrors(from handle: FileHandle) {
+    nonisolated static func logErrors(from handle: FileHandle) {
         handle.readabilityHandler = { handle in
             let data = handle.availableData
             guard !data.isEmpty else {
@@ -221,7 +264,7 @@ final class VoiceBrain {
         }
     }
 
-    private nonisolated static func lines(from handle: FileHandle) -> AsyncStream<Data> {
+    nonisolated static func lines(from handle: FileHandle) -> AsyncStream<Data> {
         AsyncStream { continuation in
             let buffer = LineBuffer()
             handle.readabilityHandler = { handle in
@@ -239,7 +282,7 @@ final class VoiceBrain {
 
 /// Splits a byte stream into newline-terminated lines.
 /// Safe to share: only ever touched from the pipe's reader queue, which runs one handler at a time.
-private final class LineBuffer: @unchecked Sendable {
+final class LineBuffer: @unchecked Sendable {
     private var pending = Data()
 
     func append(_ data: Data) -> [Data] {
@@ -255,7 +298,7 @@ private final class LineBuffer: @unchecked Sendable {
 
 /// Writes JSON lines to the session's input off the main thread (images make them large).
 /// Safe to share: the file handle is only ever touched on `queue`.
-private final class Writer: @unchecked Sendable {
+final class Writer: @unchecked Sendable {
     private let handle: FileHandle
     private let queue = DispatchQueue(label: "daydream.brain.writer")
     private let onFailure: @Sendable () -> Void

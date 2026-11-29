@@ -40,6 +40,9 @@ final class Settings {
     /// The welcome guide has been seen (or dismissed) once.
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
 
+    /// Which assistant speaks on a call: "auto" (whichever is installed, Claude first), "claude" or "codex".
+    var voiceEngine: String { didSet { defaults.set(voiceEngine, forKey: "voiceEngine") } }
+
     /// `uniqueID` of the camera to use; empty means choose automatically.
     var cameraID: String { didSet { defaults.set(cameraID, forKey: "cameraID") } }
 
@@ -68,6 +71,7 @@ final class Settings {
         voiceEN = defaults.string(forKey: "voiceEN") ?? ""
         systemVoice = defaults.object(forKey: "systemVoice") as? Bool ?? true
         cameraID = defaults.string(forKey: "cameraID") ?? ""
+        voiceEngine = defaults.string(forKey: "voiceEngine") ?? "auto"
         cueSounds = defaults.object(forKey: "cueSounds") as? Bool ?? true
         onboarded = defaults.bool(forKey: "onboarded")
         port = UInt16(clamping: defaults.integer(forKey: "port"))

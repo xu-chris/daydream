@@ -18,6 +18,8 @@ final class ClientSetup {
             case toml(path: String)
             /// An entry in a JSON file, in the client's own shape.
             case json(path: String, shape: ClientConfig.JSONShape)
+            /// The client starts Daydream itself as a program (`Daydream mcp`), entered in a JSON file.
+            case program(path: String)
             /// Set up inside the client: Daydream copies what to paste; `where` says where.
             case paste(shape: ClientConfig.JSONShape?, where: String)
             /// Can't reach a local address at all yet.
@@ -38,6 +40,9 @@ final class ClientSetup {
     }
 
     static let clients: [Client] = [
+        Client(id: "claude-desktop", name: "Claude", symbol: "macwindow",
+               method: .program(path: "~/Library/Application Support/Claude/claude_desktop_config.json"),
+               traces: ["~/Library/Application Support/Claude", "/Applications/Claude.app"]),
         Client(id: "claude-code", name: "Claude Code", symbol: "terminal", method: .claudeCLI, traces: []),
         Client(id: "codex", name: "Codex", symbol: "chevron.left.forwardslash.chevron.right",
                method: .toml(path: "~/.codex/config.toml"), traces: ["~/.codex"]),
@@ -84,9 +89,6 @@ final class ClientSetup {
         Client(id: "anythingllm", name: "AnythingLLM", symbol: "square.stack.3d.up",
                method: .paste(shape: .init(type: "streamable"), where: "Agent Skills → MCP Servers"), traces: ["/Applications/AnythingLLM.app"]),
 
-        Client(id: "claude-desktop", name: "Claude Desktop", symbol: "macwindow",
-               method: .unsupported(why: "Claude Desktop only starts local programs; it can't use an address yet."),
-               traces: ["~/Library/Application Support/Claude", "/Applications/Claude.app"]),
     ]
 
     private(set) var status: [String: Status] = [:]
@@ -102,6 +104,21 @@ final class ClientSetup {
         refresh()
     }
 
+    /// Whether any assistant has been connected to Daydream at all.
+    var anyConnected: Bool { status.values.contains(.connected) }
+
+    /// Assistants on this Mac that Daydream can connect by itself and hasn't yet: what to offer
+    /// someone who tries to call before connecting anything.
+    var toConnect: [Client] {
+        Self.clients.filter { client in
+            guard status[client.id] == .ready else { return false }
+            switch client.method {
+            case .claudeCLI, .toml, .json, .program: return true
+            case .paste, .unsupported: return false
+            }
+        }
+    }
+
     /// Assistants found on this Mac, connected ones first; then the rest.
     var installed: [Client] { Self.clients.filter { status[$0.id] != .notInstalled } }
     var notInstalled: [Client] { Self.clients.filter { status[$0.id] == .notInstalled } }
@@ -109,6 +126,9 @@ final class ClientSetup {
     func refresh() {
         for client in Self.clients { status[client.id] = currentStatus(of: client) }
     }
+
+    /// What an assistant runs to reach Daydream: this app's own program, with `mcp`.
+    private static var program: String { Bundle.main.executablePath ?? "" }
 
     private static func expand(_ path: String) -> URL {
         path.hasPrefix("~/")
@@ -131,6 +151,10 @@ final class ClientSetup {
             guard isHere else { return .notInstalled }
             let config = try? Data(contentsOf: Self.expand(path))
             return config.map { ClientConfig.jsonHasServer($0, shape: shape) } == true ? .connected : .ready
+        case .program(let path):
+            guard isHere else { return .notInstalled }
+            let config = try? Data(contentsOf: Self.expand(path))
+            return config.flatMap { ClientConfig.jsonCommand($0) } == Self.program ? .connected : .ready
         case .paste, .unsupported:
             return isHere ? .ready : .notInstalled
         }
@@ -147,7 +171,7 @@ final class ClientSetup {
             return
         case .unsupported:
             return
-        case .claudeCLI, .toml, .json:
+        case .claudeCLI, .toml, .json, .program:
             break
         }
 
@@ -157,6 +181,8 @@ final class ClientSetup {
         switch client.method {
         case .claudeCLI:
             alert.informativeText = "Daydream will run Claude Code's own command to add itself as a connection for all your projects:\n\nclaude mcp add --transport http --scope user daydream \(url)"
+        case .program(let path):
+            alert.informativeText = "Daydream will add itself to \(path), so that \(client.name) can start it. Nothing else in the file is changed, and a copy of the file as it is now is kept next to it. \(client.name) picks it up the next time it is opened."
         case .toml(let path), .json(let path, _):
             alert.informativeText = "Daydream will add an entry named “daydream” to \(path). Nothing else in the file is changed, and a copy of the file as it is now is kept next to it."
         default:
@@ -177,6 +203,15 @@ final class ClientSetup {
                 if let updated = ClientConfig.codex(adding: url, to: existing) {
                     try replace(file, with: Data(updated.utf8))
                 }
+            case .program(let path):
+                let file = Self.expand(path)
+                let updated: Data?
+                do {
+                    updated = try ClientConfig.json(settingCommand: Self.program, arguments: [StdioBridge.argument], in: try? Data(contentsOf: file))
+                } catch {
+                    throw Failure(errorDescription: "\(path) has a form Daydream won't rewrite, so it was left as it is.")
+                }
+                if let updated { try replace(file, with: updated) }
             case .json(let path, let shape):
                 let file = Self.expand(path)
                 let updated: Data?
@@ -326,7 +361,7 @@ struct ClientSetupList: View {
             Button(setup.lastActedOn == client.id ? "Copied" : (shape == nil ? "Copy Address" : "Copy Entry")) {
                 Task { await setup.act(on: client) }
             }
-        case .claudeCLI, .toml, .json:
+        case .claudeCLI, .toml, .json, .program:
             if status == .connected {
                 Label("Connected", systemImage: "checkmark.circle.fill")
                     .labelStyle(.iconOnly)
@@ -349,6 +384,11 @@ struct ClientSetupList: View {
         case .claudeCLI:
             if status == .connected { return setup.lastActedOn == client.id ? "Connected. Start a new session to use it." : "Connected." }
             return "Adds Daydream with Claude Code's own command."
+        case .program:
+            if status == .connected {
+                return setup.lastActedOn == client.id ? "Connected. Quit and reopen \(client.name); Daydream then appears under Connectors." : "Connected. Switch it on per chat under Connectors."
+            }
+            return "Adds Daydream to the \(client.name) app's connectors."
         case .toml(let path), .json(let path, _):
             if status == .connected { return setup.lastActedOn == client.id ? "Connected. Restart \(client.name) to use it." : "Connected through \(path)." }
             return "Adds an entry to \(path)."

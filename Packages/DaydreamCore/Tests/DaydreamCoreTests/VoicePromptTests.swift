@@ -72,4 +72,11 @@ struct VoicePromptTests {
         #expect(VoicePrompt.lookWords.first == "schau")
         #expect(VoicePrompt.lookWords.last == "picture")
     }
+
+    @Test func `the voice is whoever is behind it`() {
+        let codex = VoicePrompt.system(language: .english, briefing: nil, caller: nil, name: "Codex")
+        #expect(codex.contains("You are Codex,"))
+        #expect(!codex.contains("Claude"))
+        #expect(VoicePrompt.system(language: .english, briefing: nil, caller: nil).contains("You are Claude,"))
+    }
 }

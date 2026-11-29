@@ -93,4 +93,34 @@ import Testing
         #expect(!ClientConfig.isLoopback(host: "192.168.1.5"))
         #expect(!ClientConfig.isLoopback(host: ""))
     }
+
+    @Test func `a program entry is added next to the servers already there`() throws {
+        let before = Data(#"{"mcpServers":{"other":{"command":"node","args":["x.js"]}},"preferences":{"a":1}}"#.utf8)
+        let after = try #require(try ClientConfig.json(settingCommand: "/Apps/Daydream.app/Contents/MacOS/Daydream", arguments: ["mcp"], in: before))
+        let root = try #require(try JSONSerialization.jsonObject(with: after) as? [String: Any])
+        let servers = try #require(root["mcpServers"] as? [String: Any])
+        #expect((servers["other"] as? [String: Any])?["command"] as? String == "node")
+        #expect(root["preferences"] != nil)
+        #expect(ClientConfig.jsonCommand(after) == "/Apps/Daydream.app/Contents/MacOS/Daydream")
+        #expect((servers["daydream"] as? [String: Any])?["args"] as? [String] == ["mcp"])
+    }
+
+    @Test func `a program entry that is already right is left alone`() throws {
+        let first = try #require(try ClientConfig.json(settingCommand: "/a/Daydream", arguments: ["mcp"], in: nil))
+        #expect(try ClientConfig.json(settingCommand: "/a/Daydream", arguments: ["mcp"], in: first) == nil)
+    }
+
+    @Test func `a program entry pointing at an old place is brought up to date`() throws {
+        let first = try #require(try ClientConfig.json(settingCommand: "/old/Daydream", arguments: ["mcp"], in: nil))
+        let second = try #require(try ClientConfig.json(settingCommand: "/new/Daydream", arguments: ["mcp"], in: first))
+        #expect(ClientConfig.jsonCommand(second) == "/new/Daydream")
+    }
+
+    @Test func `a file with comments is not rewritten for a program entry either`() {
+        let commented = Data("{ // mine\n \"mcpServers\": {} }".utf8)
+        #expect(throws: ClientConfig.Problem.unreadable) {
+            try ClientConfig.json(settingCommand: "/a/Daydream", arguments: ["mcp"], in: commented)
+        }
+        #expect(ClientConfig.jsonCommand(commented) == nil)
+    }
 }
