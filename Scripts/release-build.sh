@@ -35,7 +35,10 @@ CI_PRIMARY_REPOSITORY_PATH="$PWD" CI_TAG="v$VERSION" CI_BUILD_NUMBER="$BUILD" ci
 
 if [[ -n "${SIGNING_IDENTITY:-}" ]]; then
     TEAM="${SIGNING_IDENTITY##*\(}"; TEAM="${TEAM%\)}"
-    SIGNING=(CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=$SIGNING_IDENTITY" "DEVELOPMENT_TEAM=$TEAM" "OTHER_CODE_SIGN_FLAGS=--timestamp")
+    # Without the last setting a plain build (as opposed to an archive) is given the entitlement
+    # that lets a debugger attach, and Apple's notary service turns such an app down.
+    SIGNING=(CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=$SIGNING_IDENTITY" "DEVELOPMENT_TEAM=$TEAM" "OTHER_CODE_SIGN_FLAGS=--timestamp"
+             CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO)
     SUFFIX=""
 else
     SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=)
@@ -53,6 +56,20 @@ xcodebuild -project Daydream.xcodeproj -scheme Daydream -configuration Release \
     -derivedDataPath "$DERIVED" -quiet build "${SIGNING[@]}" "${UPDATES[@]}"
 
 APP="$DERIVED/Build/Products/Release/Daydream.app"
+
+# Xcode signs the app and the framework it embeds, but not the helpers inside that framework
+# (Sparkle's updater and its services arrive signed for nobody). Notarizing needs every one of
+# them signed by us, from the inside out, and the app sealed again around the result.
+if [[ -n "${SIGNING_IDENTITY:-}" ]]; then
+    SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+    sign() { codesign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp "$@" }
+    sign "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
+    sign --preserve-metadata=entitlements "$SPARKLE/Versions/B/XPCServices/Downloader.xpc"
+    sign "$SPARKLE/Versions/B/Autoupdate"
+    sign "$SPARKLE/Versions/B/Updater.app"
+    sign "$SPARKLE"
+    sign --preserve-metadata=entitlements "$APP"
+fi
 codesign --verify --deep --strict "$APP"
 
 NOTARIZE=false
@@ -67,7 +84,15 @@ Scripts/dmg.sh --plain --app "$APP" --output "$IMAGE" >&2
 
 if $NOTARIZE; then
     codesign --sign "$SIGNING_IDENTITY" --timestamp "$IMAGE"
-    xcrun notarytool submit "$IMAGE" --key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait >&2
+    NOTARY=(--key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+    SUBMISSION=$(xcrun notarytool submit "$IMAGE" "${NOTARY[@]}" --wait --output-format json)
+    if [[ "$SUBMISSION" != *'"status":"Accepted"'* ]]; then
+        # Apple's reasons, file by file: without them a refusal can't be fixed.
+        echo "The notary service did not accept the image:" >&2
+        ID=$(print -r -- "$SUBMISSION" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+        [[ -n "$ID" ]] && xcrun notarytool log "$ID" "${NOTARY[@]}" >&2
+        exit 1
+    fi
     xcrun stapler staple "$IMAGE" >&2
 fi
 
