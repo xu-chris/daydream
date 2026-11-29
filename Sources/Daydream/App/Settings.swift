@@ -1,3 +1,4 @@
+import DaydreamCore
 import Foundation
 import Observation
 import os
@@ -40,15 +41,22 @@ final class Settings {
     /// The welcome guide has been seen (or dismissed) once.
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
 
-    /// Which assistant speaks on a call: "auto" (whichever is installed, Claude first), "claude" or "codex".
+    /// Not a setting anyone sees: forces which assistant speaks ("claude" or "codex"), for testing.
+    /// Left at "auto", Daydream decides (see `VoiceEngines.make`).
     var voiceEngine: String { didSet { defaults.set(voiceEngine, forKey: "voiceEngine") } }
+
+    /// The plain click on the menu bar icon opens the menu (and the secondary click calls),
+    /// instead of the other way round.
+    var menuOnPlainClick: Bool { didSet { defaults.set(menuOnPlainClick, forKey: "menuOnPlainClick") } }
 
     /// `uniqueID` of the camera to use; empty means choose automatically.
     var cameraID: String { didSet { defaults.set(cameraID, forKey: "cameraID") } }
 
     let port: UInt16
 
-    var mcpURL: String { "http://127.0.0.1:\(port)/mcp" }
+    /// What an assistant is given to reach Daydream: the address on this Mac, with the secret
+    /// that lets it in.
+    var mcpURL: String { ServerAccess.address(port: Int(port), token: ServerToken.current) }
 
     private init() {
         let systemIsGerman = Locale.current.language.languageCode?.identifier == "de"
@@ -72,6 +80,7 @@ final class Settings {
         systemVoice = defaults.object(forKey: "systemVoice") as? Bool ?? true
         cameraID = defaults.string(forKey: "cameraID") ?? ""
         voiceEngine = defaults.string(forKey: "voiceEngine") ?? "auto"
+        menuOnPlainClick = defaults.bool(forKey: "menuOnPlainClick")
         cueSounds = defaults.object(forKey: "cueSounds") as? Bool ?? true
         onboarded = defaults.bool(forKey: "onboarded")
         port = UInt16(clamping: defaults.integer(forKey: "port"))

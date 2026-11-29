@@ -124,15 +124,15 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     /// one that is far less grainy than any single frame.
     func burst(_ count: Int) async -> [CGImage] {
         await withCheckedContinuation { continuation in
-            lock.withLock {
+            let id = lock.withLock { () -> Int in
                 // One burst at a time; a second request while one is running gets what is there.
                 if let running = collector {
                     running.continuation.resume(returning: running.frames)
                 }
                 burstCount += 1
                 collector = Collector(id: burstCount, wanted: count, continuation: continuation)
+                return burstCount
             }
-            let id = lock.withLock { burstCount }
             // The camera may stop delivering (switched off, unplugged): don't wait for ever.
             queue.asyncAfter(deadline: .now() + 1.5) { [self] in
                 let stalled = lock.withLock { () -> Collector? in

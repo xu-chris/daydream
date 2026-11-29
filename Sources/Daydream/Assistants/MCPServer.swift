@@ -20,36 +20,47 @@ final class MCPServer: Sendable {
 
     private let listener: NWListener
     private let handler: Handler
+    private let token: String
     private let queue = DispatchQueue(label: "daydream.mcp")
 
-    init(port: UInt16, handler: @escaping Handler) throws {
+    /// - Parameter token: the secret every request must present.
+    init(port: UInt16, token: String, handler: @escaping Handler) throws {
         let parameters = NWParameters.tcp
         parameters.allowLocalEndpointReuse = true
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: port) ?? 4747)
         listener = try NWListener(using: parameters)
         self.handler = handler
+        self.token = token
     }
 
     func start(onFailure: @escaping @Sendable (String) -> Void) {
         listener.stateUpdateHandler = { state in
             if case .failed(let error) = state { onFailure(error.localizedDescription) }
         }
-        listener.newConnectionHandler = { [handler, queue] connection in
+        listener.newConnectionHandler = { [handler, queue, token] connection in
             connection.start(queue: queue)
-            Task { await Self.serve(connection, handler: handler) }
+            Task { await Self.serve(connection, token: token, handler: handler) }
         }
         listener.start(queue: queue)
     }
 
     // MARK: - Connection handling
 
+    /// A request turned away before it reached MCP, with the HTTP status that says why.
+    private struct Rejection: Error {
+        var status: Int
+        var reason: String
+    }
+
     private struct Request {
         var method: String
+        /// The path asked for, as sent.
+        var target: String
         var headers: [String: String]
         var body: Data
     }
 
-    private static func serve(_ connection: NWConnection, handler: @escaping Handler) async {
+    private static func serve(_ connection: NWConnection, token: String, handler: @escaping Handler) async {
         defer { connection.cancel() }
         do {
             guard let request = try await readRequest(connection) else { return }
@@ -62,6 +73,14 @@ final class MCPServer: Sendable {
             }
             if let host = request.headers["host"], !isLocal(host: host) {
                 try await connection.sendAll(plain(403, "Forbidden"))
+                return
+            }
+
+            // Being on this Mac is not enough: any program here can reach the port. Only the
+            // assistants Daydream was connected to know the secret.
+            guard ServerAccess.isGranted(target: request.target, authorization: request.headers["authorization"], token: token) else {
+                Diagnostics.note("server: refused a request without the access secret (\(request.method))")
+                try await connection.sendAll(plain(401, "Unauthorized", extra: "WWW-Authenticate: Bearer\r\n"))
                 return
             }
 
@@ -79,6 +98,8 @@ final class MCPServer: Sendable {
             default:
                 try await connection.sendAll(plain(405, "Method Not Allowed", extra: "Allow: POST\r\n"))
             }
+        } catch let rejection as Rejection {
+            try? await connection.sendAll(plain(rejection.status, rejection.reason))
         } catch {
             // Client went away; nothing to do.
         }
@@ -146,13 +167,21 @@ final class MCPServer: Sendable {
             headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
         }
 
-        let length = min(Int(headers["content-length"] ?? "") ?? 0, 16 * 1024 * 1024)
+        // A body this server can't size is refused, rather than read as empty and answered with
+        // a puzzling "parse error".
+        if headers["transfer-encoding"] != nil { throw Rejection(status: 411, reason: "Length Required") }
+        var length = 0
+        if let stated = headers["content-length"] {
+            guard let value = Int(stated), value >= 0 else { throw Rejection(status: 400, reason: "Bad Request") }
+            guard value <= 16 * 1024 * 1024 else { throw Rejection(status: 413, reason: "Content Too Large") }
+            length = value
+        }
         var body = Data(buffer[headerEnd...])
         while body.count < length {
             guard let chunk = try await connection.receiveChunk() else { return nil }
             body.append(chunk)
         }
-        return Request(method: String(method), headers: headers, body: body)
+        return Request(method: String(method), target: requestLine.count > 1 ? String(requestLine[1]) : "", headers: headers, body: body)
     }
 
     // MARK: - Helpers

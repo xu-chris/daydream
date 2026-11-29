@@ -504,17 +504,18 @@ final class AudioPipeline {
             if systemRoute {
                 var raw = await systemVoice.render(sentence)
                 if raw == nil, !interruptRequested { raw = await systemVoice.render(sentence) }
-                if raw == nil { routes.append("fallback (system voice: \(systemVoice.lastFailure))") }
-                else if let raw, convertSpeech(raw) == nil { routes.append("fallback (convert failed, \(raw.format.sampleRate) Hz, \(raw.frameLength) frames)") }
-                if let raw, !interruptRequested, let buffer = convertSpeech(raw) {
+                // Converted once: the converter keeps state between calls, so converting the same
+                // buffer twice (once just to see whether it works) would start the second pass
+                // from the first one's leftovers.
+                let converted = raw.flatMap(convertSpeech)
+                if raw == nil {
+                    routes.append("fallback (system voice: \(systemVoice.lastFailure))")
+                } else if converted == nil, let raw {
+                    routes.append("fallback (convert failed, \(raw.format.sampleRate) Hz, \(raw.frameLength) frames)")
+                }
+                if let buffer = converted, !interruptRequested {
                     routes.append("system")
-                    noteLoudness(of: buffer)
-                    AudioGlue.schedule(buffer, on: player, pending: pending)
-                    scheduledFrames += Int64(buffer.frameLength)
-                    if !player.isPlaying {
-                        player.play()
-                        if playbackStartedAt == nil { playbackStartedAt = .now }
-                    }
+                    enqueue(buffer, on: player, pending: pending, scheduledFrames: &scheduledFrames, startedAt: &playbackStartedAt)
                     sentenceEnds.append((sentence, scheduledFrames))
                     continue
                 }
@@ -537,13 +538,7 @@ final class AudioPipeline {
             for await box in stream {
                 if interruptRequested { break }
                 guard let buffer = convertSpeech(box.buffer) else { continue }
-                noteLoudness(of: buffer)
-                AudioGlue.schedule(buffer, on: player, pending: pending)
-                scheduledFrames += Int64(buffer.frameLength)
-                if !player.isPlaying {
-                            player.play()
-                            if playbackStartedAt == nil { playbackStartedAt = .now }
-                        }
+                enqueue(buffer, on: player, pending: pending, scheduledFrames: &scheduledFrames, startedAt: &playbackStartedAt)
             }
             watchdog.cancel()
             sentenceEnds.append((sentence, scheduledFrames))
@@ -578,6 +573,19 @@ final class AudioPipeline {
     }
 
     // MARK: - Helpers
+
+    /// Queues one piece of speech on the player and makes sure it is playing.
+    private func enqueue(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode, pending: LockedCounter,
+                         scheduledFrames: inout Int64, startedAt: inout Date?) {
+        noteLoudness(of: buffer)
+        AudioGlue.schedule(buffer, on: player, pending: pending)
+        scheduledFrames += Int64(buffer.frameLength)
+        // A player started while its engine is stopped (a device change in progress) raises an
+        // exception that can't be caught; the buffer stays queued and plays once the engine is back.
+        guard !player.isPlaying, engine?.isRunning == true else { return }
+        player.play()
+        if startedAt == nil { startedAt = .now }
+    }
 
     private func convertSpeech(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
         if speechConverter?.inputFormat != buffer.format {

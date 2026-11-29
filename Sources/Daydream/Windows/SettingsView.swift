@@ -69,7 +69,13 @@ struct SettingsView: View {
                 case .about: AboutSettings(app: app)
                 }
             }
-            .navigationTitle(selection.title)
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Text(selection.title).font(.headline).padding(.leading, 6)
+                }
+                // A title, not a control: without this the toolbar gives it a button's glass backing.
+                .sharedBackgroundVisibility(.hidden)
+            }
         }
         .frame(width: 800, height: 560)
         .onAppear { turnToRequestedPage() }
@@ -213,6 +219,17 @@ private struct GeneralSettings: View {
                 }
             }
 
+            Section {
+                Picker("Clicking the menu bar icon", selection: $settings.menuOnPlainClick) {
+                    Text("Asks whom to call").tag(false)
+                    Text("Opens the menu").tag(true)
+                }
+            } footer: {
+                Text(settings.menuOnPlainClick
+                     ? "A right click (or Control-click) asks whom to call."
+                     : "A right click (or Control-click) opens the menu. During a call, a click opens the island.")
+            }
+
             Section("Daydream") {
                 Toggle("Open Daydream at login", isOn: Binding(
                     get: { launchAtLogin },
@@ -264,19 +281,6 @@ private struct VoiceSettings: View {
                 ))
             } footer: {
                 Text("The voice chosen in System Settings → Accessibility → Spoken Content — including Siri voices, which apps cannot select themselves.")
-            }
-
-            Section {
-                let installed = VoiceEngines.installed
-                Picker("Spoken by", selection: $settings.voiceEngine) {
-                    Text("Automatic").tag("auto")
-                    Text(installed.claude ? "Claude" : "Claude (not installed)").tag("claude")
-                    Text(installed.codex ? "Codex" : "Codex (not installed)").tag("codex")
-                }
-            } header: {
-                Text("What It Says")
-            } footer: {
-                Text("The words come from the assistant on this Mac: Claude Code or Codex, through your sign-in there. One of the two is enough. A call picks up the change when it next starts.")
             }
 
             Section("Or Choose a Voice") {
@@ -379,7 +383,7 @@ private struct AssistantSettings: View {
             } header: {
                 Text("Connection Point")
             } footer: {
-                Text("Any assistant that speaks MCP over HTTP can connect to this address. It only accepts connections from this Mac.")
+                Text("Any assistant that speaks MCP over HTTP can connect to this address. Its last part is a secret that lets an assistant in: only programs on this Mac that know it are answered, so don't share it.")
             }
 
             Section {

@@ -2,7 +2,8 @@ import Foundation
 
 /// What was said on a call, and the report agents receive when it ends.
 public nonisolated struct CallTranscript: Sendable {
-    public enum Speaker: String, Sendable { case user = "User", assistant = "Claude" }
+    /// The voice is named for what it is, not for whichever assistant speaks it this call.
+    public enum Speaker: String, Sendable { case user = "User", assistant = "Voice" }
 
     public struct Line: Sendable {
         public var speaker: Speaker
@@ -22,7 +23,7 @@ public nonisolated struct CallTranscript: Sendable {
         lines.append(Line(speaker: speaker, text: text))
     }
 
-    /// The last `limit` lines as "User: …" / "Claude: …".
+    /// The last `limit` lines as "User: …" / "Voice: …".
     public func recentLines(_ limit: Int) -> [String] {
         lines.suffix(limit).map { "\($0.speaker.rawValue): \($0.text)" }
     }

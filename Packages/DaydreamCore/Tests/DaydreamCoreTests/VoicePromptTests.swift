@@ -37,7 +37,7 @@ struct VoicePromptTests {
     @Test func `cues and notes`() {
         #expect(VoicePrompt.greetingCue == "[The call has just connected. Greet the user.]")
         #expect(VoicePrompt.resumeCue(conversation: "User: hi") == """
-        [The line dropped for a few seconds in the middle of this call (the app was restarted or the connection to you was lost). You are back now. The conversation so far:
+        [The line dropped for a few seconds in the middle of this call (the app was restarted or the connection to you was lost). You are back now. The conversation so far (lines marked "Voice" are what you said):
         User: hi
         Say in three or four words that you are back, nothing else.]
         """)

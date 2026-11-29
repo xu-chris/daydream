@@ -48,33 +48,37 @@ final class MCPRouter {
     private var clients: [String: String] = UserDefaults.standard.dictionary(forKey: "mcpClients") as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(clients, forKey: "mcpClients") }
     }
-    private var newSession: String?
-
-    func handle(_ body: Data, session: String?) async -> MCPServer.Reply {
-        newSession = nil
-        let peer = session.flatMap { clients[$0] }
-        let response = await handle(body, peer: peer, session: session)
-        return MCPServer.Reply(body: response, newSessionID: newSession)
+    /// What one HTTP request gives rise to besides its answer. Kept per request: two requests
+    /// can be under way at once, and one must not report the session the other opened.
+    private final class Exchange {
+        var newSession: String?
     }
 
-    private func handle(_ body: Data, peer: String?, session: String?) async -> Data? {
+    func handle(_ body: Data, session: String?) async -> MCPServer.Reply {
+        let exchange = Exchange()
+        let peer = session.flatMap { clients[$0] }
+        let response = await handle(body, peer: peer, session: session, exchange: exchange)
+        return MCPServer.Reply(body: response, newSessionID: exchange.newSession)
+    }
+
+    private func handle(_ body: Data, peer: String?, session: String?, exchange: Exchange) async -> Data? {
         guard let json = try? JSONSerialization.jsonObject(with: body) else {
             return encode(failure(id: NSNull(), code: -32700, message: "Parse error"))
         }
         if let batch = json as? [[String: Any]] {
             var responses: [[String: Any]] = []
             for message in batch {
-                if let response = await handle(message: message, peer: peer, session: session) { responses.append(response) }
+                if let response = await handle(message: message, peer: peer, session: session, exchange: exchange) { responses.append(response) }
             }
             return responses.isEmpty ? nil : encode(responses)
         }
         guard let message = json as? [String: Any] else {
             return encode(failure(id: NSNull(), code: -32600, message: "Invalid request"))
         }
-        return await handle(message: message, peer: peer, session: session).map(encode)
+        return await handle(message: message, peer: peer, session: session, exchange: exchange).map(encode)
     }
 
-    private func handle(message: [String: Any], peer: String?, session: String?) async -> [String: Any]? {
+    private func handle(message: [String: Any], peer: String?, session: String?, exchange: Exchange) async -> [String: Any]? {
         guard let method = message["method"] as? String else { return nil }
         guard let id = message["id"], !(id is NSNull) else { return nil }  // notification
         let params = message["params"] as? [String: Any] ?? [:]
@@ -86,7 +90,7 @@ final class MCPRouter {
             let sessionID = UUID().uuidString
             if clients.count > 200 { clients.removeAll() }
             clients[sessionID] = PeerName.displayName(title: info?["title"] as? String, name: info?["name"] as? String)
-            newSession = sessionID
+            exchange.newSession = sessionID
             let supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
             return success(id: id, result: [
                 "protocolVersion": supported.contains(requested) ? requested : "2025-06-18",
@@ -113,6 +117,8 @@ final class MCPRouter {
             guard let name = params["name"] as? String else {
                 return failure(id: id, code: -32602, message: "Missing tool name")
             }
+            // Who asked for what, without what was said: the trail to look at when something odd happened.
+            Diagnostics.note("tool \(name) by \(peer ?? "Assistant")")
             let output = await run(tool: name, arguments: params["arguments"] as? [String: Any] ?? [:], peer: peer ?? "Assistant", session: session)
             var content: [[String: Any]] = [["type": "text", "text": output.text]]
             for image in output.images {
@@ -208,11 +214,15 @@ final class MCPRouter {
         }
     }
 
-    private static func tool(_ name: String, _ description: String, _ properties: [String: Any] = [:], required: [String] = []) -> [String: Any] {
+    /// - Parameter readOnly: the tool only reports; it changes nothing and reaches nobody. A hint
+    ///   for the assistant's own permission prompts, not something this server relies on.
+    private static func tool(_ name: String, _ description: String, _ properties: [String: Any] = [:],
+                             required: [String] = [], readOnly: Bool = false) -> [String: Any] {
         [
             "name": name,
             "description": description,
             "inputSchema": ["type": "object", "properties": properties, "required": required] as [String: Any],
+            "annotations": ["readOnlyHint": readOnly, "destructiveHint": false, "openWorldHint": false] as [String: Any],
         ]
     }
 
@@ -235,7 +245,7 @@ final class MCPRouter {
                  "Say something to the user on the open call, through the voice: what you just did, what you found, or a question. One or two plain spoken sentences in their language. Returns immediately; use `listen` for their reaction.",
                  ["message": ["type": "string", "description": "What the user should hear."]],
                  required: ["message"]),
-            tool("last_call", "The full transcript of the most recent finished Daydream call, with images of what the user pointed at."),
+            tool("last_call", "The full transcript of the most recent finished Daydream call, with images of what the user pointed at.", readOnly: true),
             tool("show_activity",
                  "Show the user what you are doing right now while they wait on the call: the island animates accordingly and shows your label. Call it when you start something that takes more than a few seconds, and again when the kind of work changes. It clears by itself when you call `listen`.",
                  [
@@ -258,7 +268,7 @@ final class MCPRouter {
                                "properties": ["x": ["type": "number"], "y": ["type": "number"], "width": ["type": "number"], "height": ["type": "number"]] as [String: Any]] as [String: Any],
                     "enhance": ["type": "boolean", "description": "Clean the picture up for reading (default true). Pass false to see true colours."],
                  ]),
-            tool("call_status", "Whether a call is in progress, ringing or idle, and which of camera / screen sharing are on."),
+            tool("call_status", "Whether a call is in progress, ringing or idle, and which of camera / screen sharing are on.", readOnly: true),
         ]
     }
 }

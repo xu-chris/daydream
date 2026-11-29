@@ -8,35 +8,30 @@ import SwiftUI
 @main
 enum Launcher {
     static func main() {
-        guard CommandLine.arguments.dropFirst().first == StdioBridge.argument else { return DaydreamApp.main() }
-        // Writing to an assistant that has gone away must not kill the process mid-message.
-        signal(SIGPIPE, SIG_IGN)
-        Task {
-            await StdioBridge.run()
-            exit(0)
+        if CommandLine.arguments.dropFirst().first == StdioBridge.argument {
+            // Writing to an assistant that has gone away must not kill the process mid-message.
+            signal(SIGPIPE, SIG_IGN)
+            Task {
+                await StdioBridge.run()
+                exit(0)
+            }
+            dispatchMain()
         }
-        dispatchMain()
-    }
-}
-
-struct DaydreamApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-
-    var body: some Scene {
-        MenuBarExtra {
-            MenuContent(app: AppModel.shared)
-        } label: {
-            MenuBarLabel(call: AppModel.shared.call)
-        }
-
-        // Qualified, because this app has its own `Settings` type (the stored preferences).
-        SwiftUI.Settings {
-            SettingsView(app: AppModel.shared)
+        // An AppKit app at heart: its menu bar item answers the two mouse buttons differently,
+        // which SwiftUI's menu bar scene can't do.
+        MainActor.assumeIsolated {
+            let application = NSApplication.shared
+            let delegate = AppDelegate()
+            application.delegate = delegate
+            application.setActivationPolicy(.accessory)
+            withExtendedLifetime(delegate) { application.run() }
         }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: StatusItemController?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // AppKit hands out a placeholder for this icon format (in alerts, and as the app's own icon
         // image); the icon file in the bundle is the real one.
@@ -45,7 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // terminate Daydream (SIGPIPE). Ignored, the write fails with an error we can handle.
         signal(SIGPIPE, SIG_IGN)
         Diagnostics.watchForHangs()
-        _ = AppModel.shared
+        statusItem = StatusItemController(app: AppModel.shared)
+        Installer.offerIfNeeded()
     }
 }
 
@@ -99,17 +95,15 @@ final class AppModel {
     private(set) var serverError: String?
     /// One-click connections to the coding assistants on this Mac.
     let clients: ClientSetup
-    /// Opens the Settings window (see `MenuBarLabel`).
-    @ObservationIgnored var openSettingsWindow: (() -> Void)?
-
     /// A page of Settings to turn to (its position in the sidebar), for looking at a page from outside.
     var settingsPage: Int?
 
     func showSettings() {
-        // A menu bar app is not in front by itself; without this the window opens behind others.
-        NSApp.activate()
-        openSettingsWindow?()
+        SettingsWindow.show(app: self)
     }
+
+    /// During a call: opens the island, or folds it away.
+    func toggleIsland() { notch.toggleExpanded() }
 
     @ObservationIgnored private let notch: NotchController
     @ObservationIgnored private var server: MCPServer?
@@ -133,13 +127,13 @@ final class AppModel {
                 AppModel.shared.settingsPage = page
                 AppModel.shared.showSettings()
                 try? await Task.sleep(for: .milliseconds(800))
-                return WindowSnapshot.settingsWindow.flatMap(WindowSnapshot.jpeg)
+                return SettingsWindow.window.flatMap(WindowSnapshot.jpeg)
             default:
                 return await notch.snapshot(open: open)
             }
         }
         do {
-            let server = try MCPServer(port: settings.port) { body, session in await router.handle(body, session: session) }
+            let server = try MCPServer(port: settings.port, token: ServerToken.current) { body, session in await router.handle(body, session: session) }
             server.start { message in
                 Task { @MainActor in AppModel.shared.serverError = message }
             }
@@ -165,7 +159,8 @@ final class AppModel {
                 let active = self.call.phase == .active
                 if wasActive, self.call.phase == .idle {
                     try? await Task.sleep(for: .seconds(1.5))
-                    VoiceGuide.suggestOnce(language: self.settings.language)
+                    // Not over a call that began in the meantime: the suggestion is a modal alert.
+                    if self.call.phase == .idle { VoiceGuide.suggestOnce(language: self.settings.language) }
                 }
                 self.watchForCallEnd(wasActive: active || (wasActive && self.call.phase != .idle))
             }
@@ -177,20 +172,7 @@ final class AppModel {
     }
 }
 
-private struct MenuBarLabel: View {
-    let call: CallManager
-    @Environment(\.openSettings) private var openSettings
-
-    var body: some View {
-        Image(nsImage: MenuBarIcon.image(onCall: call.phase != .idle && call.phase != .choosing))
-            .accessibilityLabel("Daydream")
-            // The one view that always exists: it hands the app the way to open Settings, which
-            // SwiftUI only gives to views.
-            .onAppear { AppModel.shared.openSettingsWindow = { openSettings() } }
-    }
-}
-
-private struct MenuContent: View {
+struct MenuContent: View {
     let app: AppModel
 
     var body: some View {
@@ -238,7 +220,10 @@ private struct MenuContent: View {
 
         Divider()
 
-        Button("Quit Daydream") { NSApp.terminate(nil) }
+        Button("Quit Daydream") {
+            app.call.forgetCallOnQuit()
+            NSApp.terminate(nil)
+        }
             .keyboardShortcut("q")
     }
 }

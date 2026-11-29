@@ -16,12 +16,15 @@ ditto .build/xcode/Build/Products/Release/Daydream.app "$APP"
 echo "Built $APP"
 if [[ "${1:-}" == "--run" ]]; then
     # If a call is running, Daydream picks it up again when it relaunches.
-    pkill -x Daydream 2>/dev/null || true
-    while pgrep -x Daydream >/dev/null; do sleep 0.1; done
+    # Only the app itself: the same program also runs as `Daydream mcp`, the go-between assistants
+    # start, and those must stay up so the assistants keep their connection across a rebuild.
+    APP_PROCESS='Daydream\.app/Contents/MacOS/Daydream$'
+    pkill -f "$APP_PROCESS" 2>/dev/null || true
+    while pgrep -f "$APP_PROCESS" >/dev/null; do sleep 0.1; done
     # LaunchServices can still think the old instance is alive for a moment: retry until it is up.
     for attempt in 1 2 3 4 5 6 7 8; do
         open "$APP" 2>/dev/null || true
         sleep 1
-        pgrep -x Daydream >/dev/null && break
+        pgrep -f "$APP_PROCESS" >/dev/null && break
     done
 fi

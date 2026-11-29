@@ -16,6 +16,8 @@ final class LiveTranscriber {
         language: String,
         onResult: @escaping @MainActor (String, Bool) -> Void
     ) async throws -> (format: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation) {
+        // Starting over must end what ran before: otherwise the old analyzer keeps running, unowned.
+        await stop()
         let wanted = Locale(identifier: language == "de" ? "de-DE" : "en-US")
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: wanted) else {
             throw CallError.languageUnsupported(wanted.identifier)

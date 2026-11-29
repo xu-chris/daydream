@@ -364,6 +364,10 @@ final class CallManager {
         if let failure = lastFailure {
             return ToolOutput(text: "The user accepted, but the call couldn't be connected: \(failure)", isError: true)
         }
+        if phase == .connecting, callID == id {
+            // Picked up, but not connected yet (the first call in a language downloads its speech model).
+            return ToolOutput(text: "The user picked up; the call is still connecting. Call `listen` — it returns once the call is up.")
+        }
         guard phase == .active, callID == id else {
             return ToolOutput(text: "The user declined the call. Continue in text.")
         }
@@ -397,6 +401,8 @@ final class CallManager {
         }
         // Let the rest of the thought (and the voice's short answer) arrive before handing it over.
         _ = await changed.wait(timeout: 1.2) { self.phase != .active || (!self.userTalking && !self.thinking) }
+        // Given up on while waiting: what was said stays undelivered, for the next `listen`.
+        if Task.isCancelled { return ToolOutput(text: "Cancelled.") }
 
         // What was meant for this chat, then what was meant for anyone.
         var batch = feeds[key]?.takeUndelivered() ?? []
@@ -565,7 +571,7 @@ final class CallManager {
     private func startBrain(briefing: String?, caller: String?) -> Bool {
         do {
             // A voice left over from the last call must not keep running beside a different one.
-            let engine = try VoiceEngines.make(preferred: settings.voiceEngine)
+            let engine = try VoiceEngines.make(calling: caller ?? chats.first { $0.id == owner }?.client, override: settings.voiceEngine)
             if engine.name != brain.name {
                 brain.stop()
                 brain = engine
@@ -593,6 +599,8 @@ final class CallManager {
         let id = callID
         do {
             guard await AVCaptureDevice.requestAccess(for: .audio) else { throw CallError.microphoneDenied }
+            // The user may have hung up while macOS asked for the microphone.
+            guard callID == id, phase == .connecting else { return }
             warmUp()
             guard let preparation else { return }
             let (format, input) = try await preparation.value
@@ -683,22 +691,14 @@ final class CallManager {
     }
 
     private func endCall(notice: String? = nil, silent: Bool = false) {
-        // Timed step by step: this runs on the main thread between the click on Leave and the
-        // island folding away, so anything slow here shows up as a frozen island.
-        let began = Date.now
-        // Temporary: catch the stall that follows hanging up.
-        if phase == .active, UserDefaults.standard.bool(forKey: "recordHangUp") { Diagnostics.recordActivity(named: "hangup") }
-        var steps: [String] = []
-        func mark(_ name: String) { steps.append("\(name) \(Int(Date.now.timeIntervalSince(began) * 1000))") }
-        defer { Diagnostics.note("endCall took \(Int(Date.now.timeIntervalSince(began) * 1000)) ms [\(steps.joined(separator: ", "))]") }
         let wasLive = phase != .idle
         let wasActive = phase == .active
         callID += 1
         callTask?.cancel()
         callTask = nil
         opening = nil
+        resumeContext = nil
         brain.stop()
-        mark("voice")
         chimes.stopRinging()
         Diagnostics.note("call ended (was active: \(wasActive), by \(talk.endedBy), notice: \(notice ?? "-"))")
         // Stopping a capture session blocks for a moment, and the preview on screen waits for
@@ -716,7 +716,6 @@ final class CallManager {
             recordCall()
             log(.status, "The call has ended (hung up by \(talk.endedBy)).")
         }
-        mark("record")
         try? FileManager.default.removeItem(at: Self.resumeFile)
 
         talk = Conversation()
@@ -732,7 +731,6 @@ final class CallManager {
         micLevel = 0
         startedAt = nil
         phase = .idle
-        mark("state")
         if let notice { show(notice: notice) }
 
         let pending = preparation
@@ -745,7 +743,6 @@ final class CallManager {
         if chime { chimes.play(.ended) }
         let audioStopped = audio.stop(releasingAfter: chime ? 1.6 : 0)
         audioStopping = audioStopped
-        mark("audio")
         Task {
             await audioStopped.value
             _ = try? await pending?.value
@@ -804,6 +801,11 @@ final class CallManager {
         try? data.write(to: Self.resumeFile, options: .atomic)
     }
 
+    /// Quitting Daydream ends the call for good; only a restart (a rebuild, a crash) picks it up again.
+    func forgetCallOnQuit() {
+        try? FileManager.default.removeItem(at: Self.resumeFile)
+    }
+
     /// Called at launch: if a call was running seconds ago, reconnect without ringing.
     func resumeIfInterrupted() {
         let file = Self.resumeFile
@@ -848,6 +850,10 @@ final class CallManager {
             guard phase == .active, callID == id, !Task.isCancelled else { return }
 
             if let failure = result.failure {
+                // What the agent wanted said was not said: it goes back to the front of the queue
+                // for the new session.
+                agentNotes.insert(contentsOf: notesInFlight, at: 0)
+                notesInFlight = []
                 // The voice session died or went silent. The call is meant to stay up, so start
                 // a fresh session with the conversation so far instead of hanging up.
                 talk.voiceRestarts += 1
@@ -865,7 +871,9 @@ final class CallManager {
             }
             // A reply that was dropped or cut off never delivered what the agent wanted said:
             // those notes go back to the front of the queue.
-            if result.dropped || result.heardOnly != nil || result.failure != nil, !notesInFlight.isEmpty {
+            // A reply came through: the voice is healthy again, however often it failed before.
+            talk.voiceRestarts = 0
+            if result.dropped || result.heardOnly != nil, !notesInFlight.isEmpty {
                 agentNotes.insert(contentsOf: notesInFlight, at: 0)
             }
             notesInFlight = []
@@ -875,7 +883,7 @@ final class CallManager {
                 log(.voice, result.full)
             }
             if result.wantsHangUp, result.heardOnly == nil, !result.dropped {
-                talk.endedBy = "Claude"
+                talk.endedBy = brain.name
                 endCall()
                 return
             }
@@ -1229,5 +1237,9 @@ final class CallManager {
         talk.turns.reset()
         talk.pointings = []
         talk.generation += 1
+        // With the turn gone nothing will ever report it finished, so "the user is talking" has
+        // to end here — while it stays set, what the agent wants said is held back.
+        userTalking = false
+        userCaption = ""
     }
 }

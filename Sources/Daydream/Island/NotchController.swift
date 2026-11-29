@@ -137,6 +137,7 @@ final class NotchController {
     private var tracker: Task<Void, Never>?
     private var hideTask: Task<Void, Never>?
     private var clickMonitor: Any?
+    private var screenObserver: (any NSObjectProtocol)?
     private var wasActive = false
     /// The call window folds away once the pointer has been elsewhere this long.
     private var collapseAt = Date.distantFuture
@@ -156,20 +157,29 @@ final class NotchController {
         panel.hasShadow = false
         panel.isMovable = false
         panel.isReleasedWhenClosed = false
+        // Daydream is never the active app; the island must not vanish because of that.
+        panel.hidesOnDeactivate = false
         panel.ignoresMouseEvents = true
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         panel.contentView = NSHostingView(rootView: NotchView(call: call, model: model, settings: settings))
 
         observe()
+        // A display plugged in, unplugged or rescaled moves the notch: follow it.
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.panel.isVisible else { return }
+                self.place()
+            }
+        }
     }
 
     private func observe() {
         withObservationTracking {
             _ = call.phase
             _ = call.notice
-            _ = call.reachableChats.count
-            _ = model.clients.status
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()
@@ -233,6 +243,13 @@ final class NotchController {
                 hideTask = nil
             }
         }
+    }
+
+    /// Opens the call window, or folds it back into the strip (from the menu bar item).
+    func toggleExpanded() {
+        guard call.phase == .active else { return }
+        model.expanded.toggle()
+        collapseAt = .now.addingTimeInterval(5)
     }
 
     private func place() {

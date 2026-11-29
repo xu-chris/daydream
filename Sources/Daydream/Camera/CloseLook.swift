@@ -11,6 +11,9 @@ import Vision
 /// about 1500 points is shrunk before it is looked at — so the page is also cut into overlapping
 /// quarters, each of which arrives at full detail.
 nonisolated enum CloseLook {
+    /// Shared: creating a context is expensive, and one is safe to use from any thread.
+    private static let context = CIContext()
+
     struct Result: Sendable {
         var images: [Data]
         var text: [String]
@@ -22,7 +25,6 @@ nonisolated enum CloseLook {
     ///   - enhance: clean the picture up for reading.
     @concurrent
     static func examine(_ frames: [CGImage], region: CGRect?, enhance: Bool) async -> Result {
-        let context = CIContext()
         var image = averaged(frames)
         let native = image.extent.size
 
@@ -36,12 +38,17 @@ nonisolated enum CloseLook {
             }
         }
         if enhance { image = cleanedUp(image) }
+        // Everything up to here is a recipe (averaging, a wide blur, curves); rendered once now,
+        // instead of once for each of the pictures and the text recognition below.
+        if let rendered = context.createCGImage(image, from: image.extent) {
+            image = CIImage(cgImage: rendered)
+        }
 
         var images: [Data] = []
         let whole = image.extent
         if region == nil {
             // An overview, then the four quarters with a little overlap so no line is cut in two.
-            if let overview = jpeg(fitted(image, longest: 1500), context) { images.append(overview) }
+            if let overview = jpeg(fitted(image, longest: 1500)) { images.append(overview) }
             let overlap: CGFloat = 0.08
             for row in [1, 0] {      // top row first
                 for column in [0, 1] {
@@ -49,23 +56,25 @@ nonisolated enum CloseLook {
                                       y: whole.minY + CGFloat(row) * whole.height * (0.5 - overlap),
                                       width: whole.width * (0.5 + overlap), height: whole.height * (0.5 + overlap))
                     let part = image.cropped(to: tile).transformed(by: CGAffineTransform(translationX: -tile.minX, y: -tile.minY))
-                    if let data = jpeg(fitted(part, longest: 1500), context) { images.append(data) }
+                    if let data = jpeg(fitted(part, longest: 1500)) { images.append(data) }
                 }
             }
-        } else if let data = jpeg(fitted(image, longest: 1500), context) {
+        } else if let data = jpeg(fitted(image, longest: 1500)) {
             images.append(data)
         }
 
-        return Result(images: images, text: recognisedText(in: image, context), nativeSize: native)
+        return Result(images: images, text: recognisedText(in: image), nativeSize: native)
     }
 
     /// Several frames of the same still view, averaged: the grain of a dim webcam picture is
     /// different in every frame and cancels out, while what is written stays.
     private static func averaged(_ frames: [CGImage]) -> CIImage {
         guard let first = frames.first else { return CIImage.empty() }
-        let share = CGFloat(1) / CGFloat(frames.count)
+        // Only frames of the same size can be added up (the camera may switch format mid-burst).
+        let alike = frames.filter { $0.width == first.width && $0.height == first.height }
+        let share = CGFloat(1) / CGFloat(alike.count)
         var sum: CIImage?
-        for frame in frames where frame.width == first.width && frame.height == first.height {
+        for frame in alike {
             let part = CIImage(cgImage: frame).applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: share, y: 0, z: 0, w: 0),
                 "inputGVector": CIVector(x: 0, y: share, z: 0, w: 0),
@@ -121,14 +130,15 @@ nonisolated enum CloseLook {
         return lanczos.outputImage ?? image
     }
 
-    private static func jpeg(_ image: CIImage, _ context: CIContext) -> Data? {
+    private static func jpeg(_ image: CIImage) -> Data? {
         context.jpegRepresentation(of: image, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
                                    options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9])
     }
 
     /// What the Mac's own text recognition makes of it — a second opinion next to the pictures.
-    private static func recognisedText(in image: CIImage, _ context: CIContext) -> [String] {
-        guard let rendered = context.createCGImage(fitted(image, longest: 3000), from: fitted(image, longest: 3000).extent) else { return [] }
+    private static func recognisedText(in image: CIImage) -> [String] {
+        let large = fitted(image, longest: 3000)
+        guard let rendered = context.createCGImage(large, from: large.extent) else { return [] }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["de-DE", "en-US"]

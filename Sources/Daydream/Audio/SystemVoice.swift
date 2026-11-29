@@ -53,8 +53,8 @@ final class SystemVoice {
                     process.terminate()
                 }
             }
+            defer { watchdog.cancel() }
             try await Self.run(process)
-            watchdog.cancel()
             running = nil
 
             let file = try AVAudioFile(forReading: output)

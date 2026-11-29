@@ -4,7 +4,13 @@
     {
       "layers" : [
         {
-          "glass" : false,
+          "blend-mode-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : "normal"
+            }
+          ],
+          "glass" : true,
           "image-name" : "daydream.png",
           "name" : "daydream"
         }

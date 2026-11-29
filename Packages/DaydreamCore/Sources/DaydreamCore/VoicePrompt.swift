@@ -60,7 +60,7 @@ public nonisolated enum VoicePrompt {
     public static func resumeCue(conversation: String) -> String {
         """
         [The line dropped for a few seconds in the middle of this call (the app was restarted or the connection to \
-        you was lost). You are back now. The conversation so far:
+        you was lost). You are back now. The conversation so far (lines marked \"Voice\" are what you said):
         \(conversation)
         Say in three or four words that you are back, nothing else.]
         """

@@ -11,14 +11,14 @@ struct CallTranscriptTests {
         #expect(transcript.lines.count == 3)
         #expect(transcript.lines[1].speaker == .user)
         #expect(transcript.lines[1].text == "Hallo")
-        #expect(transcript.recentLines(2) == ["User: Hallo", "Claude: Wie geht's?"])
-        #expect(transcript.recentLines(10) == ["Claude: Hi!", "User: Hallo", "Claude: Wie geht's?"])
+        #expect(transcript.recentLines(2) == ["User: Hallo", "Voice: Wie geht's?"])
+        #expect(transcript.recentLines(10) == ["Voice: Hi!", "User: Hallo", "Voice: Wie geht's?"])
         #expect(transcript.recentLines(0).isEmpty)
     }
 
     @Test func `raw values`() {
         #expect(CallTranscript.Speaker.user.rawValue == "User")
-        #expect(CallTranscript.Speaker.assistant.rawValue == "Claude")
+        #expect(CallTranscript.Speaker.assistant.rawValue == "Voice")
     }
 
     @Test func `report with lines and images`() {
@@ -29,7 +29,7 @@ struct CallTranscriptTests {
         Voice call with the user: 2 min 5 s, ended by the user.
         The user's lines are on-device speech recognition and may contain mis-heard words; "[☞n]" marks a moment they pointed at something.
 
-        Claude: Hi!
+        Voice: Hi!
         User: Look [☞1]
 
         Attached: 1 image(s) of what the user pointed at during the call, in order.

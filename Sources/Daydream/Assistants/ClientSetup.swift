@@ -22,8 +22,6 @@ final class ClientSetup {
             case program(path: String)
             /// Set up inside the client: Daydream copies what to paste; `where` says where.
             case paste(shape: ClientConfig.JSONShape?, where: String)
-            /// Can't reach a local address at all yet.
-            case unsupported(why: String)
         }
 
         let id: String
@@ -36,7 +34,8 @@ final class ClientSetup {
     }
 
     enum Status: Equatable {
-        case notInstalled, ready, connected
+        /// `outdated`: connected once, under an address that no longer lets it in.
+        case notInstalled, ready, outdated, connected
     }
 
     static let clients: [Client] = [
@@ -111,10 +110,10 @@ final class ClientSetup {
     /// someone who tries to call before connecting anything.
     var toConnect: [Client] {
         Self.clients.filter { client in
-            guard status[client.id] == .ready else { return false }
+            guard status[client.id] == .ready || status[client.id] == .outdated else { return false }
             switch client.method {
             case .claudeCLI, .toml, .json, .program: return true
-            case .paste, .unsupported: return false
+            case .paste: return false
             }
         }
     }
@@ -142,22 +141,30 @@ final class ClientSetup {
         case .claudeCLI:
             guard ClaudeCLI.find() != nil else { return .notInstalled }
             let config = try? Data(contentsOf: Self.expand("~/.claude.json"))
-            return config.map { ClientConfig.jsonHasServer($0) } == true ? .connected : .ready
+            return standing(of: config.flatMap { ClientConfig.jsonServerURL($0) })
         case .toml(let path):
             guard isHere else { return .notInstalled }
             let text = (try? String(contentsOf: Self.expand(path), encoding: .utf8)) ?? ""
-            return ClientConfig.codexHasServer(text) ? .connected : .ready
+            return standing(of: ClientConfig.codexServerURL(text), present: ClientConfig.codexHasServer(text))
         case .json(let path, let shape):
             guard isHere else { return .notInstalled }
             let config = try? Data(contentsOf: Self.expand(path))
-            return config.map { ClientConfig.jsonHasServer($0, shape: shape) } == true ? .connected : .ready
+            return standing(of: config.flatMap { ClientConfig.jsonServerURL($0, shape: shape) })
         case .program(let path):
             guard isHere else { return .notInstalled }
             let config = try? Data(contentsOf: Self.expand(path))
-            return config.flatMap { ClientConfig.jsonCommand($0) } == Self.program ? .connected : .ready
-        case .paste, .unsupported:
+            let entered = config.flatMap { ClientConfig.jsonProgram($0) }
+            return entered?.command == Self.program && entered?.arguments == [StdioBridge.argument] ? .connected : .ready
+        case .paste:
             return isHere ? .ready : .notInstalled
         }
+    }
+
+    /// Connected means holding today's address, secret included; an entry with another address
+    /// was connected once and is now refused by the server.
+    private func standing(of entered: String?, present: Bool = false) -> Status {
+        guard let entered else { return present ? .outdated : .ready }
+        return entered == url ? .connected : .outdated
     }
 
     /// The button's action: connect (after asking), or copy what to paste.
@@ -168,8 +175,6 @@ final class ClientSetup {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(shape.map { ClientConfig.snippet(url: url, shape: $0) } ?? url, forType: .string)
             lastActedOn = client.id
-            return
-        case .unsupported:
             return
         case .claudeCLI, .toml, .json, .program:
             break
@@ -182,9 +187,11 @@ final class ClientSetup {
         case .claudeCLI:
             alert.informativeText = "Daydream will run Claude Code's own command to add itself as a connection for all your projects:\n\nclaude mcp add --transport http --scope user daydream \(url)"
         case .program(let path):
-            alert.informativeText = "Daydream will add itself to \(path), so that \(client.name) can start it. Nothing else in the file is changed, and a copy of the file as it is now is kept next to it. \(client.name) picks it up the next time it is opened."
-        case .toml(let path), .json(let path, _):
-            alert.informativeText = "Daydream will add an entry named “daydream” to \(path). Nothing else in the file is changed, and a copy of the file as it is now is kept next to it."
+            alert.informativeText = "Daydream will add itself to \(path), so that \(client.name) can start it. Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it. \(client.name) picks it up the next time it is opened.\n\nThe entry:\n\"daydream\": { \"command\": \"\(Self.program)\", \"args\": [\"\(StdioBridge.argument)\"] }"
+        case .toml(let path):
+            alert.informativeText = "Daydream will add an entry named “daydream” to \(path). Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it.\n\nThe entry:\n[mcp_servers.daydream]\nurl = \"\(url)\""
+        case .json(let path, let shape):
+            alert.informativeText = "Daydream will add an entry named “daydream” to \(path). Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it.\n\nThe entry:\n\(ClientConfig.snippet(url: url, shape: shape))"
         default:
             break
         }
@@ -196,10 +203,14 @@ final class ClientSetup {
         do {
             switch client.method {
             case .claudeCLI:
-                try await runClaudeCLI()
+                // An entry under an old address has to go first: Claude Code won't replace one.
+                _ = try? await runClaudeCLI(["mcp", "remove", ClientConfig.serverName, "--scope", "user"])
+                try await runClaudeCLI(["mcp", "add", "--transport", "http", "--scope", "user", ClientConfig.serverName, url])
             case .toml(let path):
                 let file = Self.expand(path)
-                let existing = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+                // Only a file that isn't there means "start a new one". One that can't be read
+                // must never be taken for empty: writing would replace everything in it.
+                let existing = FileManager.default.fileExists(atPath: file.path) ? try String(contentsOf: file, encoding: .utf8) : ""
                 if let updated = ClientConfig.codex(adding: url, to: existing) {
                     try replace(file, with: Data(updated.utf8))
                 }
@@ -242,11 +253,11 @@ final class ClientSetup {
         var errorDescription: String?
     }
 
-    private func runClaudeCLI() async throws {
+    private func runClaudeCLI(_ arguments: [String]) async throws {
         guard let executable = ClaudeCLI.find() else { throw Failure(errorDescription: "Claude Code wasn't found.") }
         let process = Process()
         process.executableURL = executable
-        process.arguments = ["mcp", "add", "--transport", "http", "--scope", "user", ClientConfig.serverName, url]
+        process.arguments = arguments
         let errors = Pipe()
         process.standardOutput = FileHandle.nullDevice
         process.standardError = errors
@@ -284,7 +295,9 @@ final class ClientSetup {
     private func keepCopy(of file: URL) throws {
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         let copy = file.appendingPathExtension("before-daydream")
-        try? FileManager.default.removeItem(at: copy)
+        // The first copy is the file as it was before Daydream ever touched it; a later change
+        // must not replace that with a file Daydream has already edited.
+        guard !FileManager.default.fileExists(atPath: copy.path) else { return }
         try FileManager.default.copyItem(at: file, to: copy)
     }
 }
@@ -355,8 +368,6 @@ struct ClientSetupList: View {
     @ViewBuilder
     private func control(_ client: ClientSetup.Client, _ status: ClientSetup.Status) -> some View {
         switch client.method {
-        case .unsupported:
-            EmptyView()
         case .paste(let shape, _):
             Button(setup.lastActedOn == client.id ? "Copied" : (shape == nil ? "Copy Address" : "Copy Entry")) {
                 Task { await setup.act(on: client) }
@@ -370,15 +381,16 @@ struct ClientSetupList: View {
                     .accessibilityLabel("\(client.name) is connected")
             } else if status == .ready {
                 Button("Connect…") { Task { await setup.act(on: client) } }
+            } else if status == .outdated {
+                Button("Reconnect…") { Task { await setup.act(on: client) } }
             }
         }
     }
 
     private func detail(_ client: ClientSetup.Client, _ status: ClientSetup.Status) -> String {
         if let problem = setup.problem[client.id] { return problem }
+        if status == .outdated { return "Connected under an old address that Daydream no longer answers. Reconnect to keep calling it." }
         switch client.method {
-        case .unsupported(let why):
-            return why
         case .paste(_, let place):
             return setup.lastActedOn == client.id ? "Copied. Paste it in \(place)." : "Set up in \(place)."
         case .claudeCLI:

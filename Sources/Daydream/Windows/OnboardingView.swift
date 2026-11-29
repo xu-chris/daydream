@@ -6,6 +6,8 @@ import SwiftUI
 enum Onboarding {
     private static var window: NSWindow?
 
+    private static var closing: (any NSObjectProtocol)?
+
     static func show(app: AppModel, page: Int = 0) {
         if page != 0 { close() }
         if window == nil {
@@ -23,6 +25,14 @@ enum Onboarding {
             window.contentViewController = NSHostingController(rootView: OnboardingView(app: app, page: page) { close() })
             window.center()
             self.window = window
+            // Closed with the red button counts as seen, like the button at the end does; and the
+            // next time the guide opens it starts from the beginning.
+            closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
+                MainActor.assumeIsolated {
+                    app.settings.onboarded = true
+                    self.window = nil
+                }
+            }
         }
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
@@ -49,7 +59,6 @@ struct OnboardingView: View {
 
     @State private var page: Int
     @State private var permissions = Permissions()
-    @State private var copied = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let pages = 5

@@ -16,10 +16,11 @@ enum CodexCLI {
 /// The same job as `VoiceBrain`, through Codex's app server (`codex app-server`): one process
 /// and one conversation for the length of the call, replies streamed as they are written.
 ///
-/// A phone voice must not be an agent. Codex has no switch for "no tools", so the session is
-/// walled off instead: it runs with a home folder of its own that holds nothing but the user's
-/// sign-in (so none of their MCP servers, hooks or plugins load), in an empty working folder,
-/// read-only, and told it has no tools.
+/// A phone voice must not be an agent. Codex has no switch for "no tools" (the `claude` CLI has
+/// one), so the session is kept as far from being one as it can be: a home folder of its own
+/// that holds nothing but the user's sign-in (so none of their MCP servers, hooks or plugins
+/// load), an empty working folder, read-only, never asked for approval, and told it has no
+/// tools. That last part is an instruction, not a lock: its shell remains, read-only.
 @MainActor
 final class CodexVoice: VoiceEngine {
     let name = "Codex"
@@ -82,8 +83,14 @@ final class CodexVoice: VoiceEngine {
         self.process = process
         self.systemPrompt = systemPrompt
         workingFolder = empty.path
+        // Only this session's writer may report a failure: a write still queued for the previous
+        // session's dead process fails late, when a new session is already running.
+        let writing = generation + 1
         writer = Writer(handle: stdin.fileHandleForWriting) { [weak self] in
-            Task { @MainActor in self?.finish(.failed("The voice session closed its input.")) }
+            Task { @MainActor in
+                guard let self, self.generation == writing else { return }
+                self.finish(.failed("The voice session closed its input."))
+            }
         }
         generation += 1
         let session = generation
@@ -171,6 +178,7 @@ final class CodexVoice: VoiceEngine {
         turnRunning = false
         interruptWanted = false
         delivering = false
+        failed = nil
     }
 
     // MARK: - Talking to the app server

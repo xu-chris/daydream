@@ -1,3 +1,4 @@
+import DaydreamCore
 import Foundation
 import os
 
@@ -21,6 +22,8 @@ enum StdioBridge {
         } catch {
             // Input closed with an error: the assistant has gone away.
         }
+        // Requests still under way get their answers before the program ends.
+        await bridge.finish()
     }
 }
 
@@ -36,7 +39,8 @@ private actor Bridge {
 
     init() {
         let stored = UserDefaults.standard.integer(forKey: "port")
-        endpoint = URL(string: "http://127.0.0.1:\(stored == 0 ? 4747 : stored)/mcp")!
+        // The same secret the app reads: both are this program, run by the same user.
+        endpoint = URL(string: ServerAccess.address(port: stored == 0 ? 4747 : stored, token: ServerToken.current))!
         let configuration = URLSessionConfiguration.ephemeral
         // `listen` waits for minutes; Daydream keeps the connection alive with pings meanwhile.
         configuration.timeoutIntervalForRequest = 120
@@ -71,6 +75,11 @@ private actor Bridge {
         }
     }
 
+    /// Waits for every request still being answered.
+    func finish() async {
+        for task in running.values { await task.value }
+    }
+
     private func finished(_ id: String, _ task: Task<Void, Never>) {
         if running[id] == task { running[id] = nil }
     }
@@ -84,22 +93,32 @@ private actor Bridge {
         if let sessionID { request.setValue(sessionID, forHTTPHeaderField: "Mcp-Session-Id") }
 
         // Daydream may not be running, or may be restarting: start it once and keep trying a while.
-        for attempt in 0..<24 {
+        var refusal: String?
+        attempts: for _ in 0..<24 {
             do {
                 let (bytes, response) = try await session.bytes(for: request)
-                guard let http = response as? HTTPURLResponse else { return }
+                guard let http = response as? HTTPURLResponse else { break }
                 if let given = http.value(forHTTPHeaderField: "Mcp-Session-Id") { sessionID = given }
-                let isStream = http.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("text/event-stream") == true
-                if isStream {
+                var answered = false
+                if http.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("text/event-stream") == true {
                     for try await line in bytes.lines where line.hasPrefix("data: ") {
                         Self.emit(Data(line.dropFirst(6).utf8))
+                        answered = true
                     }
                 } else {
                     var body = Data()
                     for try await byte in bytes { body.append(byte) }
-                    if !body.isEmpty, http.statusCode == 200 { Self.emit(body) }
+                    if http.statusCode == 200, !body.isEmpty {
+                        Self.emit(body)
+                        answered = true
+                    } else if http.statusCode >= 400 {
+                        refusal = "Daydream refused the request (HTTP \(http.statusCode))."
+                        break attempts
+                    }
                 }
-                return
+                // A notification needs no answer. A request whose stream simply ended — Daydream
+                // quit or was rebuilt while it was waiting — is asked again once Daydream is back.
+                if answered || id == nil { return }
             } catch is CancellationError {
                 return
             } catch let error as URLError where error.code == .cancelled {
@@ -109,19 +128,18 @@ private actor Bridge {
                     triedLaunching = true
                     Self.launchDaydream()
                 }
-                _ = attempt
-                try? await Task.sleep(for: .milliseconds(500))
-                if Task.isCancelled { return }
             } catch {
                 // Standard error is the assistant's log of this program; say why it failed.
                 FileHandle.standardError.write(Data("daydream: \(error)\n".utf8))
                 break
             }
+            try? await Task.sleep(for: .milliseconds(500))
+            if Task.isCancelled { return }
         }
         // A request must always get an answer, or the assistant waits forever.
         if let id {
             let failure: [String: Any] = ["jsonrpc": "2.0", "id": id,
-                                          "error": ["code": -32000, "message": "Daydream isn't running and could not be started."]]
+                                          "error": ["code": -32000, "message": refusal ?? "Daydream isn't running and could not be started."]]
             if let data = try? JSONSerialization.data(withJSONObject: failure) { Self.emit(data) }
         }
     }
@@ -147,6 +165,10 @@ private actor Bridge {
         process.arguments = ["-g", Bundle.main.bundlePath]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        try? process.run()
+        do {
+            try process.run()
+        } catch {
+            FileHandle.standardError.write(Data("daydream: could not open the app: \(error.localizedDescription)\n".utf8))
+        }
     }
 }

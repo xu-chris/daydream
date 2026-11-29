@@ -45,11 +45,16 @@ enum VoiceEngines {
         var errorDescription: String? { "Daydream needs Claude Code or Codex on this Mac for its voice. Install one and sign in, then call again." }
     }
 
-    /// The engine to use: the one chosen in Settings if it is installed, otherwise whichever is.
-    static func make(preferred: String) throws -> any VoiceEngine {
+    /// The engine to use. Nobody should have to choose this: the voice is the assistant being
+    /// called when that one is installed (calling a Codex chat, Codex speaks), and otherwise
+    /// whichever is. `override` is a hidden default for testing ("claude" or "codex").
+    static func make(calling client: String?, override: String) throws -> any VoiceEngine {
         let claude = ClaudeCLI.find() != nil
         let codex = CodexCLI.find() != nil
-        switch preferred {
+        let wanted = ["claude", "codex"].contains(override) ? override
+            : client?.localizedCaseInsensitiveContains("codex") == true ? "codex"
+            : client?.localizedCaseInsensitiveContains("claude") == true ? "claude" : ""
+        switch wanted {
         case "codex" where codex: return CodexVoice()
         case "claude" where claude: return VoiceBrain()
         default:
@@ -127,8 +132,14 @@ final class VoiceBrain: VoiceEngine {
         Diagnostics.note("voice session started (model \(model))")
 
         self.process = process
+        // Only this session's writer may report a failure: a write still queued for the previous
+        // session's dead process fails late, when a new session is already running.
+        let writing = generation + 1
         writer = Writer(handle: stdin.fileHandleForWriting) { [weak self] in
-            Task { @MainActor in self?.finish(.failed("The voice session closed its input.")) }
+            Task { @MainActor in
+                guard let self, self.generation == writing else { return }
+                self.finish(.failed("The voice session closed its input."))
+            }
         }
         sent = 0
         completed = 0
@@ -224,7 +235,8 @@ final class VoiceBrain: VoiceEngine {
                   let text = delta["text"] as? String else { return }
             current?.yield(.text(text))
         case "result":
-            completed += 1
+            // Never past what was sent: a stray extra result must not leave every later reply unheard.
+            completed = min(completed + 1, sent)
             if completed == sent, let message = queued {
                 // The interrupted reply is done; now the waiting message can go.
                 queued = nil

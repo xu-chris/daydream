@@ -16,10 +16,4 @@ enum WindowSnapshot {
     static var inventory: String {
         NSApp.windows.map { "\($0.identifier?.rawValue ?? "-")|\($0.title)|visible:\($0.isVisible)|\(type(of: $0))" }.joined(separator: "; ")
     }
-
-    /// The settings window, if it is open.
-    static var settingsWindow: NSWindow? {
-        NSApp.windows.first { $0.isVisible && ($0.identifier?.rawValue.contains("Settings") == true || $0.title.contains("Settings")
-            || ["General", "Voice", "Camera & Screen", "Assistants", "About"].contains($0.title)) }
-    }
 }
