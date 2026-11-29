@@ -233,6 +233,10 @@ final class AudioPipeline {
     /// Speak with the voice chosen in System Settings when apps can't select it directly (Siri voices).
     var useSystemVoice = true
     private let systemVoice = SystemVoice()
+    /// Speech spoken straight to the speakers instead of through the call's engine (see
+    /// `LiveSpeech`). Being tried out: `defaults write app.daydream.mac tune.directSpeech -bool YES`.
+    private let live = LiveSpeech()
+    private var speakingDirectly = false
 
     func usesSystemVoice(for language: String) -> Bool {
         useSystemVoice && preferredVoices[language] == nil && SystemVoice.isOnlyReachableHere(language: language)
@@ -413,6 +417,11 @@ final class AudioPipeline {
     /// How loud the voice is at this very moment, 0…1 — what is coming out of the speakers now,
     /// not what was queued. Drives the level bars while it speaks.
     func outputLevel() -> Float {
+        if speakingDirectly {
+            // Spoken outside the engine there is nothing to measure: the bars sway, as a sign of speech.
+            guard isSpeaking, !live.isPaused else { return 0 }
+            return 0.5 + 0.3 * Float(sin(Date.now.timeIntervalSinceReferenceDate * 9))
+        }
         guard isSpeaking, player.isPlaying,
               let rendered = player.lastRenderTime, let played = player.playerTime(forNodeTime: rendered) else { return 0 }
         let index = Int(played.sampleTime) / Self.loudnessWindow
@@ -437,16 +446,20 @@ final class AudioPipeline {
     /// Falls silent at once but keeps what is queued — for a sound that may or may not be the
     /// user cutting in. `resumePlayback` carries on from the same spot.
     func pausePlayback() {
-        if isSpeaking { player.pause() }
+        guard isSpeaking else { return }
+        if speakingDirectly { live.pause() } else { player.pause() }
     }
 
     func resumePlayback() {
-        if isSpeaking, !interruptRequested, engine?.isRunning == true { player.play() }
+        guard isSpeaking, !interruptRequested else { return }
+        if speakingDirectly { live.resume() } else if engine?.isRunning == true { player.play() }
     }
 
     /// Stops Claude mid-sentence (the user started talking, or the call ended).
     func interrupt() {
-        if isSpeaking { interruptRequested = true }
+        guard isSpeaking else { return }
+        interruptRequested = true
+        if speakingDirectly { live.stop() }
     }
 
     func speak(_ text: String, fallbackLanguage: String) async -> SpeakOutcome {
@@ -460,6 +473,9 @@ final class AudioPipeline {
     /// Each sentence is rendered while the previous one plays, so there are no gaps.
     func speak(sentences: AsyncStream<String>, fallbackLanguage: String) async -> SpeakOutcome {
         guard engine != nil else { return .finished }
+        if UserDefaults.standard.bool(forKey: "tune.directSpeech") {
+            return await speakDirectly(sentences: sentences, fallbackLanguage: fallbackLanguage)
+        }
         interruptRequested = false
         playbackStartedAt = nil
         spokenText = ""
@@ -570,6 +586,44 @@ final class AudioPipeline {
         if synthesizerInUse { synthesizer.stopSpeaking(at: .immediate) }
         player.stop()
         return .interrupted(spoken: Self.audiblePart(of: sentenceEnds, playedFrames: playedFrames))
+    }
+
+    /// The same job as `speak(sentences:)`, spoken straight to the speakers: one sentence after
+    /// the other as they arrive, with nothing rendered ahead.
+    private func speakDirectly(sentences: AsyncStream<String>, fallbackLanguage: String) async -> SpeakOutcome {
+        interruptRequested = false
+        playbackStartedAt = nil
+        spokenText = ""
+        speakingDirectly = true
+        defer {
+            if isSpeaking { speechEndedAt = .now }
+            isSpeaking = false
+            speakingDirectly = false
+        }
+        var systemRoute = false
+        var voice: AVSpeechSynthesisVoice?
+        var said: [String] = []
+        for await sentence in sentences {
+            if interruptRequested { break }
+            if !isSpeaking {
+                isSpeaking = true
+                playbackStartedAt = .now
+                let language = Self.language(of: sentence, fallback: fallbackLanguage)
+                systemRoute = usesSystemVoice(for: language) || usesSystemVoice(for: fallbackLanguage)
+                voice = self.voice(for: language)
+                lastRoutes = ["lang=\(language) systemRoute=\(systemRoute)", "direct"]
+            }
+            spokenText += (spokenText.isEmpty ? "" : " ") + sentence
+            if systemRoute {
+                await live.speakWithSystemVoice(sentence)
+            } else {
+                await live.speak(sentence, voice: voice)
+            }
+            if interruptRequested { break }
+            said.append(sentence)
+        }
+        // Cut off mid-sentence, that sentence counts as not heard: there is no telling how much of it was.
+        return interruptRequested ? .interrupted(spoken: said.joined(separator: " ")) : .finished
     }
 
     // MARK: - Helpers
