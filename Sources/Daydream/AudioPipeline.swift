@@ -1,0 +1,678 @@
+@preconcurrency import AVFoundation
+import NaturalLanguage
+import Speech
+import Synchronization
+import os
+
+enum CallError: LocalizedError {
+    case microphoneDenied, noMicrophone, languageUnsupported(String), noAudioFormat
+
+    var errorDescription: String? {
+        switch self {
+        case .microphoneDenied: "Microphone access is off. Allow Daydream in System Settings → Privacy & Security → Microphone."
+        case .noMicrophone: "No microphone available."
+        case .languageUnsupported(let language): "On-device transcription doesn't support \(language) on this Mac."
+        case .noAudioFormat: "The speech model couldn't be prepared."
+        }
+    }
+}
+
+enum SpeakOutcome: Sendable {
+    case finished
+    /// The user talked over Claude; `spoken` is roughly what was audible before playback stopped.
+    case interrupted(spoken: String)
+}
+
+struct PCMBox: @unchecked Sendable {
+    let buffer: AVAudioPCMBuffer
+}
+
+/// A count that audio callbacks and the main actor both touch.
+final class LockedCounter: Sendable {
+    private let count = Mutex(0)
+    func add(_ delta: Int) { count.withLock { $0 += delta } }
+    var value: Int { count.withLock { $0 } }
+}
+
+/// Closures handed to AVFoundation run on audio threads. They are created here, outside any
+/// actor, so they don't inherit main-actor isolation.
+enum AudioGlue {
+    static func convert(_ input: AVAudioPCMBuffer, using converter: AVAudioConverter, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let ratio = format.sampleRate / input.format.sampleRate
+        let capacity = AVAudioFrameCount(Double(input.frameLength) * ratio) + 64
+        guard let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
+        let pending = LockedCounter()
+        pending.add(1)
+        let source = PCMBox(buffer: input)
+        var error: NSError?
+        let status = converter.convert(to: output, error: &error) { _, outStatus in
+            // Hand the buffer over once, then report "no data yet" so the converter keeps its
+            // resampling state for the next chunk.
+            if pending.value > 0 {
+                pending.add(-1)
+                outStatus.pointee = .haveData
+                return source.buffer
+            }
+            outStatus.pointee = .noDataNow
+            return nil
+        }
+        guard status != .error, output.frameLength > 0 else { return nil }
+        return output
+    }
+
+    static func synthesize(_ utterance: AVSpeechUtterance, with synthesizer: AVSpeechSynthesizer,
+                           into continuation: AsyncStream<PCMBox>.Continuation) {
+        synthesizer.write(utterance) { buffer in
+            if let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 {
+                continuation.yield(PCMBox(buffer: pcm))
+            } else {
+                continuation.finish()
+            }
+        }
+    }
+
+    static func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode, pending: LockedCounter) {
+        pending.add(1)
+        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in
+            pending.add(-1)
+        }
+    }
+}
+
+/// Receives microphone buffers on the audio thread, meters them and feeds the transcriber.
+final class MicFeeder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: AsyncStream<AnalyzerInput>.Continuation?
+    private var converter: AVAudioConverter?
+    private var monoFormat: AVAudioFormat?
+    private var targetFormat: AVAudioFormat?
+    private var currentLevel: Float = 0
+    private var muted = false
+    private var gateClosed = false
+    private var preroll: [AVAudioPCMBuffer] = []
+    private var prerollFrames = 0
+
+    var level: Float { lock.withLock { currentLevel } }
+    /// Unsmoothed loudness (RMS) of the most recent buffer, per input channel; the first is what gets transcribed.
+    private var latestRMS: [Float] = []
+    var channelRMS: [Float] { lock.withLock { latestRMS } }
+    var rms: Float { lock.withLock { latestRMS.first ?? 0 } }
+
+    func setMuted(_ value: Bool) {
+        lock.withLock {
+            muted = value
+            if value { currentLevel = 0 }
+        }
+    }
+
+    func configure(sampleRate: Double, target: AVAudioFormat, continuation: AsyncStream<AnalyzerInput>.Continuation) -> Bool {
+        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
+              let converter = AVAudioConverter(from: mono, to: target) else { return false }
+        lock.withLock {
+            self.monoFormat = mono
+            self.targetFormat = target
+            self.converter = converter
+            self.continuation = continuation
+        }
+        return true
+    }
+
+    func reset() {
+        lock.withLock {
+            continuation = nil
+            converter = nil
+            currentLevel = 0
+            gateClosed = false
+            preroll = []
+            prerollFrames = 0
+        }
+    }
+
+    func install(on node: AVAudioInputNode) {
+        node.installTap(onBus: 0, bufferSize: 2048, format: nil) { [self] buffer, _ in
+            process(buffer)
+        }
+    }
+
+    private func process(_ buffer: AVAudioPCMBuffer) {
+        guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
+        let count = Int(buffer.frameLength)
+        let samples = channels[0]
+
+        var sum: Float = 0
+        for i in 0..<count { sum += samples[i] * samples[i] }
+        let rms = (sum / Float(count)).squareRoot()
+
+        lock.lock()
+        defer { lock.unlock() }
+        guard !muted else { return }
+        currentLevel = max(min(1, rms * 14), currentLevel * 0.82)
+        var perChannel = [rms]
+        for channel in 1..<min(Int(buffer.format.channelCount), 4) {
+            var total: Float = 0
+            for i in 0..<count { total += channels[channel][i] * channels[channel][i] }
+            perChannel.append((total / Float(count)).squareRoot())
+        }
+        latestRMS = perChannel
+
+        // Voice processing can deliver extra channels; the first one is the processed mic signal.
+        guard let continuation, let converter, let monoFormat, let targetFormat,
+              let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: buffer.frameLength),
+              let destination = mono.floatChannelData else { return }
+        destination[0].update(from: samples, count: count)
+        mono.frameLength = buffer.frameLength
+        guard let converted = AudioGlue.convert(mono, using: converter, to: targetFormat) else { return }
+        guard gateClosed else {
+            continuation.yield(AnalyzerInput(buffer: converted))
+            return
+        }
+        // Gate closed: the transcriber gets silence, and the real audio is kept for a moment
+        // in case it turns out the user was starting to speak.
+        preroll.append(converted)
+        prerollFrames += Int(converted.frameLength)
+        let limit = Int(targetFormat.sampleRate * 0.6)
+        while prerollFrames > limit, preroll.count > 1 {
+            prerollFrames -= Int(preroll.removeFirst().frameLength)
+        }
+        if let silence = Self.silence(like: converted) {
+            continuation.yield(AnalyzerInput(buffer: silence))
+        }
+    }
+
+    private static func silence(like buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        guard let silent = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength) else { return nil }
+        silent.frameLength = buffer.frameLength
+        for part in UnsafeMutableAudioBufferListPointer(silent.mutableAudioBufferList) {
+            if let data = part.mData { memset(data, 0, Int(part.mDataByteSize)) }
+        }
+        return silent
+    }
+
+    /// Stops passing microphone audio to the transcriber (it hears silence instead). Used while
+    /// Claude is speaking, so Claude's own voice from the speakers is never transcribed.
+    func closeGate() {
+        lock.withLock {
+            gateClosed = true
+            preroll = []
+            prerollFrames = 0
+        }
+    }
+
+    /// Resumes transcription. With `replayingRecent`, the last 0.6 s of held-back audio goes
+    /// first, so the opening syllables of someone cutting in aren't lost.
+    func openGate(replayingRecent: Bool) {
+        lock.withLock {
+            guard gateClosed else { return }
+            gateClosed = false
+            if replayingRecent, let continuation {
+                for buffer in preroll { continuation.yield(AnalyzerInput(buffer: buffer)) }
+            }
+            preroll = []
+            prerollFrames = 0
+        }
+    }
+}
+
+/// One audio engine for both directions. Voice processing (echo cancellation) is enabled so
+/// Claude's voice coming out of the speakers isn't heard as the user talking — which is what
+/// makes natural interruption possible without headphones.
+@MainActor
+final class AudioPipeline {
+    let feeder = MicFeeder()
+
+    private var engine: AVAudioEngine?
+    private var player = AVAudioPlayerNode()
+    private let synthesizer = AVSpeechSynthesizer()
+    private var playFormat = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+    private var analyzerFormat: AVAudioFormat?
+    private var analyzerInput: AsyncStream<AnalyzerInput>.Continuation?
+    private var configurationChanges: Task<Void, Never>?
+    private var speechConverter: AVAudioConverter?
+    /// Language ("de"/"en") → voice identifier chosen by the user.
+    var preferredVoices: [String: String] = [:]
+    /// Speak with the voice chosen in System Settings when apps can't select it directly (Siri voices).
+    var useSystemVoice = true
+    private let systemVoice = SystemVoice()
+
+    func usesSystemVoice(for language: String) -> Bool {
+        useSystemVoice && preferredVoices[language] == nil && SystemVoice.isOnlyReachableHere(language: language)
+    }
+    private var interruptRequested = false
+    /// Loudness of the speech queued for the current reply (see `noteLoudness`).
+    private var loudness: [Float] = []
+    private static let loudnessWindow = 1920
+    private var synthesizerInUse = false
+    /// Counts up each time the engine's graph is rebuilt (a new player replaces the old one).
+    private var graphGeneration = 0
+    /// True while the graph is being rebuilt; nothing may be scheduled meanwhile.
+    private var rebuilding = false
+    private var lastGraphChange = Date.distantPast
+
+    private(set) var isSpeaking = false
+    /// The text currently (or most recently) being spoken — used to recognise echo.
+    private(set) var spokenText = ""
+    private(set) var speechEndedAt = Date.distantPast
+    /// Diagnostics: which voice each sentence of the last `speak` used.
+    private(set) var lastRoutes: [String] = []
+    /// When Claude's voice actually started coming out of the speakers (nil until then).
+    private(set) var playbackStartedAt: Date?
+
+    /// Starting and stopping a voice-processing engine blocks for hundreds of milliseconds while
+    /// the audio device reconfigures, so that work runs here rather than on the main thread.
+    private static let lifecycle = DispatchQueue(label: "daydream.audio.lifecycle")
+
+    private struct Graph: @unchecked Sendable {
+        let engine: AVAudioEngine
+        let player: AVAudioPlayerNode
+        let playFormat: AVAudioFormat
+    }
+
+    private struct FormatBox: @unchecked Sendable {
+        let format: AVAudioFormat
+    }
+
+    func start(analyzerFormat: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation) async throws {
+        self.analyzerFormat = analyzerFormat
+        self.analyzerInput = input
+        interruptRequested = false
+        let graph = try await rebuilt(from: nil, analyzerFormat: analyzerFormat, input: input)
+        adopt(graph)
+
+        // Devices come and go mid-call (AirPods switching modes, a headset being plugged in);
+        // the engine stops itself and the graph has to be rebuilt for the new formats.
+        let engine = graph.engine
+        configurationChanges = Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .AVAudioEngineConfigurationChange, object: engine).map({ _ in () }) {
+                guard let self, self.engine === engine, let format = self.analyzerFormat, let input = self.analyzerInput else { return }
+                // Speech in flight on the old player is lost, but the reply carries on with the
+                // new one — this is a device hiccup, not the user cutting in.
+                Diagnostics.note("audio configuration changed; rebuilding the graph")
+                self.rebuilding = true
+                do {
+                    let current = Graph(engine: engine, player: self.player, playFormat: self.playFormat)
+                    let graph = try await self.rebuilt(from: current, analyzerFormat: format, input: input)
+                    if self.engine === engine { self.adopt(graph) }
+                } catch {
+                    Diagnostics.note("audio rebuild failed: \(error.localizedDescription)")
+                    Logger.daydream.error("Audio route change failed: \(error.localizedDescription, privacy: .public)")
+                }
+                self.rebuilding = false
+            }
+        }
+    }
+
+    private func adopt(_ graph: Graph) {
+        engine = graph.engine
+        player = graph.player
+        playFormat = graph.playFormat
+        speechConverter = nil
+        graphGeneration += 1
+        lastGraphChange = .now
+    }
+
+    /// Holds speech back while the graph is being rebuilt or has only just come up: buffers
+    /// scheduled into that moment are dropped by the device and never reported as played.
+    private func waitForSteadyGraph() async {
+        while rebuilding || Date.now.timeIntervalSince(lastGraphChange) < 0.35 {
+            if interruptRequested || engine == nil { return }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+    }
+
+    private func rebuilt(from existing: Graph?, analyzerFormat: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation) async throws -> Graph {
+        let feeder = feeder
+        let target = FormatBox(format: analyzerFormat)
+        return try await withCheckedThrowingContinuation { continuation in
+            Self.lifecycle.async {
+                continuation.resume(with: Result {
+                    try Self.buildGraph(existing: existing, feeder: feeder, analyzerFormat: target.format, input: input)
+                })
+            }
+        }
+    }
+
+    private nonisolated static func buildGraph(
+        existing: Graph?, feeder: MicFeeder, analyzerFormat: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation
+    ) throws -> Graph {
+        let engine = existing?.engine ?? AVAudioEngine()
+        let microphone = engine.inputNode
+        if let existing {
+            microphone.removeTap(onBus: 0)
+            engine.stop()
+            if existing.player.engine != nil { engine.detach(existing.player) }
+        } else {
+            try microphone.setVoiceProcessingEnabled(true)
+            microphone.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+        }
+
+        // With voice processing on, the output unit dictates the format; a graph built with
+        // any other format fails to initialise (kAudioUnitErr_FailedInitialization).
+        let outputFormat = engine.outputNode.inputFormat(forBus: 0)
+        let micFormat = microphone.outputFormat(forBus: 0)
+        guard outputFormat.sampleRate > 0, micFormat.sampleRate > 0, micFormat.channelCount > 0,
+              let playFormat = AVAudioFormat(standardFormatWithSampleRate: outputFormat.sampleRate, channels: 1),
+              feeder.configure(sampleRate: micFormat.sampleRate, target: analyzerFormat, continuation: input) else {
+            throw CallError.noMicrophone
+        }
+
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        engine.connect(engine.mainMixerNode, to: engine.outputNode, format: outputFormat)
+        engine.connect(player, to: engine.mainMixerNode, format: playFormat)
+        feeder.install(on: microphone)
+
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            microphone.removeTap(onBus: 0)
+            throw error
+        }
+        return Graph(engine: engine, player: player, playFormat: playFormat)
+    }
+
+    /// Ends audio. The engine is let go of immediately, so a call that starts right afterwards
+    /// builds its own; the returned task finishes once the device has actually been released.
+    @discardableResult
+    ///
+    /// With `releasingAfter`, the voice and the microphone tap stop at once but the device is
+    /// held a little longer: giving it up reconfigures the output and would cut off whatever
+    /// is playing — such as the sound that says the call is over.
+    func stop(releasingAfter delay: TimeInterval = 0) -> Task<Void, Never> {
+        interruptRequested = true
+        configurationChanges?.cancel()
+        configurationChanges = nil
+        analyzerInput = nil
+        // Stopping the speech synthesizer is a round trip to a system service that can take the
+        // better part of a second, so it is only made when that synthesizer was actually used.
+        if synthesizerInUse {
+            synthesizer.stopSpeaking(at: .immediate)
+            synthesizerInUse = false
+        }
+        systemVoice.cancel()
+        feeder.reset()
+        guard let engine else { return Task {} }
+        self.engine = nil
+        let graph = Graph(engine: engine, player: player, playFormat: playFormat)
+        // Nothing more is said or heard from this instant.
+        Self.lifecycle.async {
+            graph.player.stop()
+            graph.engine.inputNode.removeTap(onBus: 0)
+        }
+        return Task {
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                Self.lifecycle.async {
+                    graph.engine.stop()
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    /// How loud the voice is at this very moment, 0…1 — what is coming out of the speakers now,
+    /// not what was queued. Drives the level bars while it speaks.
+    func outputLevel() -> Float {
+        guard isSpeaking, player.isPlaying,
+              let rendered = player.lastRenderTime, let played = player.playerTime(forNodeTime: rendered) else { return 0 }
+        let index = Int(played.sampleTime) / Self.loudnessWindow
+        guard index >= 0, index < loudness.count else { return 0 }
+        return min(1, loudness[index] * 7)
+    }
+
+    /// Records the loudness of speech as it is queued, one value per 40 ms, in playback order.
+    private func noteLoudness(of buffer: AVAudioPCMBuffer) {
+        guard let samples = buffer.floatChannelData?[0] else { return }
+        let count = Int(buffer.frameLength)
+        var start = 0
+        while start < count {
+            let end = min(count, start + Self.loudnessWindow)
+            var sum: Float = 0
+            for i in start..<end { sum += samples[i] * samples[i] }
+            loudness.append((sum / Float(max(1, end - start))).squareRoot())
+            start = end
+        }
+    }
+
+    /// Falls silent at once but keeps what is queued — for a sound that may or may not be the
+    /// user cutting in. `resumePlayback` carries on from the same spot.
+    func pausePlayback() {
+        if isSpeaking { player.pause() }
+    }
+
+    func resumePlayback() {
+        if isSpeaking, !interruptRequested, engine?.isRunning == true { player.play() }
+    }
+
+    /// Stops Claude mid-sentence (the user started talking, or the call ended).
+    func interrupt() {
+        if isSpeaking { interruptRequested = true }
+    }
+
+    func speak(_ text: String, fallbackLanguage: String) async -> SpeakOutcome {
+        let (stream, continuation) = AsyncStream<String>.makeStream()
+        for sentence in Self.sentences(in: text) { continuation.yield(sentence) }
+        continuation.finish()
+        return await speak(sentences: stream, fallbackLanguage: fallbackLanguage)
+    }
+
+    /// Speaks sentences as they arrive — the reply can still be in the middle of being written.
+    /// Each sentence is rendered while the previous one plays, so there are no gaps.
+    func speak(sentences: AsyncStream<String>, fallbackLanguage: String) async -> SpeakOutcome {
+        guard engine != nil else { return .finished }
+        interruptRequested = false
+        playbackStartedAt = nil
+        spokenText = ""
+        defer {
+            if isSpeaking { speechEndedAt = .now }
+            isSpeaking = false
+        }
+
+        // Decided by the first sentence, then kept: one voice per reply.
+        var language = fallbackLanguage
+        var systemRoute = false
+        var voice: AVSpeechSynthesisVoice?
+        var routes: [String] = []
+        defer { lastRoutes = routes }
+        var pending = LockedCounter()
+        var generation = graphGeneration
+        loudness = []
+        var sentenceEnds: [(text: String, endFrame: Int64)] = []
+        var scheduledFrames: Int64 = 0
+        player.stop()
+
+        for await sentence in sentences {
+            if interruptRequested { break }
+            if !isSpeaking {
+                // Only now does the microphone need protecting from Claude's own voice.
+                isSpeaking = true
+                language = Self.language(of: sentence, fallback: fallbackLanguage)
+                systemRoute = usesSystemVoice(for: language) || usesSystemVoice(for: fallbackLanguage)
+                voice = self.voice(for: language)
+                routes.append("lang=\(language) systemRoute=\(systemRoute)")
+            }
+            spokenText += (spokenText.isEmpty ? "" : " ") + sentence
+            await waitForSteadyGraph()
+            if generation != graphGeneration {
+                // The player was replaced: what was queued on the old one will never report back.
+                generation = graphGeneration
+                pending = LockedCounter()
+                loudness = []
+            }
+
+            // The Mac's own system voice (e.g. a Siri voice), unless a specific voice was picked.
+            if systemRoute {
+                var raw = await systemVoice.render(sentence)
+                if raw == nil, !interruptRequested { raw = await systemVoice.render(sentence) }
+                if raw == nil { routes.append("fallback (system voice: \(systemVoice.lastFailure))") }
+                else if let raw, convertSpeech(raw) == nil { routes.append("fallback (convert failed, \(raw.format.sampleRate) Hz, \(raw.frameLength) frames)") }
+                if let raw, !interruptRequested, let buffer = convertSpeech(raw) {
+                    routes.append("system")
+                    noteLoudness(of: buffer)
+                    AudioGlue.schedule(buffer, on: player, pending: pending)
+                    scheduledFrames += Int64(buffer.frameLength)
+                    if !player.isPlaying {
+                        player.play()
+                        if playbackStartedAt == nil { playbackStartedAt = .now }
+                    }
+                    sentenceEnds.append((sentence, scheduledFrames))
+                    continue
+                }
+                if interruptRequested { break }
+            }
+
+            // Otherwise: an installed voice, streamed as it is synthesized.
+            let utterance = AVSpeechUtterance(string: sentence)
+            utterance.voice = voice
+            utterance.postUtteranceDelay = 0
+
+            let (stream, continuation) = AsyncStream<PCMBox>.makeStream()
+            synthesizerInUse = true
+            AudioGlue.synthesize(utterance, with: synthesizer, into: continuation)
+            // Some voices never send the empty end-of-speech buffer; don't wait forever.
+            let watchdog = Task {
+                try? await Task.sleep(for: .seconds(12))
+                continuation.finish()
+            }
+            for await box in stream {
+                if interruptRequested { break }
+                guard let buffer = convertSpeech(box.buffer) else { continue }
+                noteLoudness(of: buffer)
+                AudioGlue.schedule(buffer, on: player, pending: pending)
+                scheduledFrames += Int64(buffer.frameLength)
+                if !player.isPlaying {
+                            player.play()
+                            if playbackStartedAt == nil { playbackStartedAt = .now }
+                        }
+            }
+            watchdog.cancel()
+            sentenceEnds.append((sentence, scheduledFrames))
+        }
+
+        // Wait for the last buffer to be played — but not forever: if the engine has stalled,
+        // a reply that never "finishes" would leave the call deaf.
+        let expected = Double(scheduledFrames) / playFormat.sampleRate
+        let deadline = Date.now.addingTimeInterval(expected + 4)
+        while pending.value > 0, !interruptRequested {
+            if generation != graphGeneration {
+                Diagnostics.note("graph was rebuilt while speaking; the rest of that sentence is lost")
+                break
+            }
+            if Date.now > deadline {
+                Diagnostics.note("playback stalled: \(pending.value) buffers never finished after \(Int(expected)) s of audio")
+                player.stop()
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+
+        guard interruptRequested else { return .finished }
+
+        var playedFrames: Int64 = 0
+        if let renderTime = player.lastRenderTime, let playerTime = player.playerTime(forNodeTime: renderTime) {
+            playedFrames = playerTime.sampleTime
+        }
+        if synthesizerInUse { synthesizer.stopSpeaking(at: .immediate) }
+        player.stop()
+        return .interrupted(spoken: Self.audiblePart(of: sentenceEnds, playedFrames: playedFrames))
+    }
+
+    // MARK: - Helpers
+
+    private func convertSpeech(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        if speechConverter?.inputFormat != buffer.format {
+            speechConverter = AVAudioConverter(from: buffer.format, to: playFormat)
+        }
+        guard let speechConverter else { return nil }
+        return AudioGlue.convert(buffer, using: speechConverter, to: playFormat)
+    }
+
+    private static func sentences(in text: String) -> [String] {
+        let tokenizer = NLTokenizer(unit: .sentence)
+        tokenizer.string = text
+        let parts = tokenizer.tokens(for: text.startIndex..<text.endIndex)
+            .map { String(text[$0]).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return parts.isEmpty ? [text] : parts
+    }
+
+    private static func audiblePart(of sentences: [(text: String, endFrame: Int64)], playedFrames: Int64) -> String {
+        var heard: [String] = []
+        var start: Int64 = 0
+        for sentence in sentences {
+            if playedFrames >= sentence.endFrame {
+                heard.append(sentence.text)
+            } else if playedFrames > start, sentence.endFrame > start {
+                let fraction = Double(playedFrames - start) / Double(sentence.endFrame - start)
+                let words = sentence.text.split(separator: " ")
+                let partial = words.prefix(Int(Double(words.count) * fraction)).joined(separator: " ")
+                if !partial.isEmpty { heard.append(partial + " …") }
+                break
+            } else {
+                break
+            }
+            start = sentence.endFrame
+        }
+        return heard.joined(separator: " ")
+    }
+
+    /// The voice for the language the text is written in: the user's pick, else the best installed one.
+    private static func language(of text: String, fallback: String) -> String {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.languageConstraints = [.german, .english]
+        recognizer.processString(text)
+        // Short or ambiguous text ("Okay.", a name) is easy to misjudge, and a wrong guess means
+        // a sudden change of voice — so only leave the user's language when the evidence is strong.
+        guard text.split(separator: " ").count >= 4,
+              let (guess, confidence) = recognizer.languageHypotheses(withMaximum: 1).first,
+              confidence >= 0.8 else { return fallback }
+        return guess.rawValue
+    }
+
+    private func voice(for language: String) -> AVSpeechSynthesisVoice? {
+        if let identifier = preferredVoices[language], let chosen = AVSpeechSynthesisVoice(identifier: identifier) {
+            return chosen
+        }
+        return Self.voices(for: language).first ?? AVSpeechSynthesisVoice(language: language == "de" ? "de-DE" : "en-US")
+    }
+
+    /// Installed voices for "de" or "en", most natural first.
+    static func voices(for language: String) -> [AVSpeechSynthesisVoice] {
+        let preferredRegion = language == "de" ? "de-DE" : "en-US"
+        func score(_ voice: AVSpeechSynthesisVoice) -> Int {
+            // Eloquence and the classic MacinTalk voices are intelligible but robotic.
+            let robotic = voice.identifier.contains("eloquence") || voice.identifier.contains("speech.synthesis")
+            return voice.quality.rawValue * 10 - (robotic ? 5 : 0) + (voice.language == preferredRegion ? 1 : 0)
+        }
+        return AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix(language) && !$0.voiceTraits.contains(.isNoveltyVoice) }
+            .sorted { score($0) != score($1) ? score($0) > score($1) : $0.name < $1.name }
+    }
+
+    static func label(for voice: AVSpeechSynthesisVoice) -> String {
+        let quality = switch voice.quality {
+        case .premium: " (Premium)"
+        case .enhanced: " (Enhanced)"
+        default: ""
+        }
+        let region = Locale.current.localizedString(forRegionCode: Locale(identifier: voice.language).region?.identifier ?? "") ?? voice.language
+        return "\(voice.name)\(quality) — \(region)"
+    }
+
+    /// Plays a short sample outside of a call, so a voice can be judged before choosing it.
+    func preview(language: String) {
+        guard engine == nil else { return }
+        let sample = language == "de"
+            ? "Hallo, hier ist Claude. So klinge ich, wenn wir telefonieren."
+            : "Hi, this is Claude. This is how I sound when we talk."
+        synthesizer.stopSpeaking(at: .immediate)
+        systemVoice.cancel()
+        if usesSystemVoice(for: language) {
+            systemVoice.speakAloud(sample)
+            return
+        }
+        let utterance = AVSpeechUtterance(string: sample)
+        utterance.voice = voice(for: language)
+        synthesizer.speak(utterance)
+    }
+}

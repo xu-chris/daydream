@@ -1,0 +1,230 @@
+import AppKit
+@preconcurrency import AVFoundation
+import Observation
+import SwiftUI
+
+@main
+struct DaydreamApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuContent(app: AppModel.shared)
+        } label: {
+            MenuBarLabel(call: AppModel.shared.call)
+        }
+
+        // Qualified, because this app has its own `Settings` type (the stored preferences).
+        SwiftUI.Settings {
+            SettingsView(app: AppModel.shared)
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // AppKit hands out a placeholder for this icon format (in alerts, and as the app's own icon
+        // image); the icon file in the bundle is the real one.
+        NSApp.applicationIconImage = AppIcon.image
+        // Writing to the voice session's pipe after that process has died would otherwise
+        // terminate Daydream (SIGPIPE). Ignored, the write fails with an error we can handle.
+        signal(SIGPIPE, SIG_IGN)
+        Diagnostics.watchForHangs()
+        _ = AppModel.shared
+    }
+}
+
+/// Walks the user to the better voices macOS offers as a free download.
+@MainActor
+enum VoiceGuide {
+    /// True when the best installed voice for the language is one of the small built-in ones.
+    static func voiceIsBasic(language: String) -> Bool {
+        if Settings.shared.systemVoice, SystemVoice.isOnlyReachableHere(language: language) { return false }
+        return AudioPipeline.voices(for: language).first.map { $0.quality == .default } ?? true
+    }
+
+    static func present() {
+        let alert = NSAlert()
+        alert.icon = AppIcon.image
+        alert.messageText = "Get a better voice for your calls"
+        alert.informativeText = """
+        macOS includes far more natural voices as a free download. Daydream uses the best one installed, automatically.
+
+        1. Open System Settings → Accessibility → Spoken Content.
+        2. Click the System Voice menu and choose Manage Voices…
+        3. Under German and English, download a voice marked Premium (or Enhanced) — for example Anna or Petra for German, Ava or Zoe for English.
+
+        Or choose a Siri voice as the System Voice there. Daydream then speaks with it.
+        """
+        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Later")
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Shown once, after the first call that had to use a basic voice.
+    static func suggestOnce(language: String) {
+        let key = "voiceGuideSuggested"
+        guard voiceIsBasic(language: language), !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        present()
+    }
+}
+
+/// Owns the long-lived pieces: call state, notch window, MCP server.
+@MainActor @Observable
+final class AppModel {
+    static let shared = AppModel()
+
+    let settings = Settings.shared
+    let call: CallManager
+    private(set) var serverError: String?
+    /// One-click connections to the coding assistants on this Mac.
+    @ObservationIgnored private(set) lazy var clients = ClientSetup(url: settings.mcpURL)
+    /// Opens the Settings window (see `MenuBarLabel`).
+    @ObservationIgnored var openSettingsWindow: (() -> Void)?
+
+    /// A page of Settings to turn to (its position in the sidebar), for looking at a page from outside.
+    var settingsPage: Int?
+
+    func showSettings() {
+        // A menu bar app is not in front by itself; without this the window opens behind others.
+        NSApp.activate()
+        openSettingsWindow?()
+    }
+
+    @ObservationIgnored private let notch: NotchController
+    @ObservationIgnored private var server: MCPServer?
+
+    private init() {
+        call = CallManager(settings: settings)
+        notch = NotchController(call: call, settings: settings)
+
+        let router = MCPRouter(call: call) { [notch] window, open, page in
+            switch window {
+            case "welcome":
+                Onboarding.show(app: AppModel.shared, page: page ?? 0)
+                try? await Task.sleep(for: .milliseconds(600))
+                return Onboarding.snapshot()
+            case "settings":
+                AppModel.shared.settingsPage = page
+                AppModel.shared.showSettings()
+                try? await Task.sleep(for: .milliseconds(800))
+                return WindowSnapshot.settingsWindow.flatMap(WindowSnapshot.jpeg)
+            default:
+                return await notch.snapshot(open: open)
+            }
+        }
+        do {
+            let server = try MCPServer(port: settings.port) { body, session in await router.handle(body, session: session) }
+            server.start { message in
+                Task { @MainActor in AppModel.shared.serverError = message }
+            }
+            self.server = server
+        } catch {
+            serverError = error.localizedDescription
+        }
+        watchForCallEnd(wasActive: false)
+        // Restarted mid-call (typically by an agent rebuilding Daydream): pick the call back up.
+        call.resumeIfInterrupted()
+        // The first launch starts with the welcome guide — unless a call is being picked back up.
+        if !settings.onboarded, call.phase == .idle {
+            Task { Onboarding.show(app: self) }
+        }
+    }
+
+    private func watchForCallEnd(wasActive: Bool) {
+        withObservationTracking {
+            _ = call.phase
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                let active = self.call.phase == .active
+                if wasActive, self.call.phase == .idle {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    VoiceGuide.suggestOnce(language: self.settings.language)
+                }
+                self.watchForCallEnd(wasActive: active || (wasActive && self.call.phase != .idle))
+            }
+        }
+    }
+
+    var claudeSetupCommand: String {
+        "claude mcp add --transport http --scope user daydream \(settings.mcpURL)"
+    }
+}
+
+private struct MenuBarLabel: View {
+    let call: CallManager
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Image(nsImage: MenuBarIcon.image(onCall: call.phase != .idle))
+            .accessibilityLabel("Daydream")
+            // The one view that always exists: it hands the app the way to open Settings, which
+            // SwiftUI only gives to views.
+            .onAppear { AppModel.shared.openSettingsWindow = { openSettings() } }
+    }
+}
+
+private struct MenuContent: View {
+    let app: AppModel
+
+    var body: some View {
+        @Bindable var settings = app.settings
+        let call = app.call
+
+        if call.phase == .idle {
+            let chats = call.reachableChats
+            if chats.isEmpty {
+                Button("Call Claude") { call.dial() }
+                    .keyboardShortcut("d")
+            } else {
+                // Each chat that is waiting for a call, by the name it gave itself.
+                Menu("Call") {
+                    ForEach(chats) { chat in
+                        Button(chat.title) { call.dial(chat: chat.id) }
+                    }
+                    Divider()
+                    Button("Claude (voice only)") { call.dial() }
+                }
+                if chats.count == 1, let only = chats.first {
+                    Button("Call \(only.title)") { call.dial(chat: only.id) }
+                        .keyboardShortcut("d")
+                }
+            }
+        } else {
+            Button(call.phase == .active ? "Hang Up" : "Cancel Call") { call.hangUp() }
+        }
+
+        Divider()
+
+        // The two things worth switching without opening anything; the rest lives in Settings.
+        Toggle("Camera", isOn: Binding(get: { settings.cameraEnabled }, set: { _ in call.toggleCamera() }))
+        Toggle("Share Screen When Pointing", isOn: Binding(get: { settings.shareScreen }, set: { _ in call.toggleScreenSharing() }))
+        if call.phase == .active {
+            Button("Microphone Mode…") {
+                // The system's own picker (Standard / Voice Isolation / Wide Spectrum); available while the mic is in use.
+                AVCaptureDevice.showSystemUserInterface(.microphoneModes)
+            }
+        }
+        if let error = app.serverError {
+            Divider()
+            Text("Assistants can't connect: \(error)")
+        }
+
+        Divider()
+
+        Button("Settings…") { app.showSettings() }
+        .keyboardShortcut(",")
+        Button("Welcome Guide…") { Onboarding.show(app: app) }
+
+        Divider()
+
+        Button("Quit Daydream") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
+    }
+}

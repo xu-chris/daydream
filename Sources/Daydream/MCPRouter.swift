@@ -1,0 +1,211 @@
+import DaydreamCore
+import Foundation
+
+/// Speaks JSON-RPC / MCP and maps tool calls onto the `CallManager`.
+@MainActor
+final class MCPRouter {
+    private let call: CallManager
+
+    /// Returns a picture of the island, if it is on screen.
+    private let snapshot: @MainActor (_ window: String, _ open: Bool?, _ page: Int?) async -> Data?
+
+    init(call: CallManager, snapshot: @escaping @MainActor (_ window: String, _ open: Bool?, _ page: Int?) async -> Data?) {
+        self.call = call
+        self.snapshot = snapshot
+    }
+
+    static let instructions = """
+    Daydream puts you on a live voice and video call with the user: a working session between colleagues, where \
+    they explain, sketch on paper in front of the camera and point at their screen, and you build while they talk.
+
+    How a call works:
+    • A fast voice model does the talking so the user gets an answer within a second. You are the other half of \
+    the same "Claude": you hear everything through `listen` and do the real work. The voice already acknowledges \
+    requests ("on it"); it cannot do or know anything you haven't told it.
+    • `call_user` rings them. Once they pick up, loop: `listen` → act on what they said and showed → `tell` them \
+    what you did, found or need to know → `listen` again. Keep that loop going for as long as the call is open; \
+    do not wait for the call to end before acting, and do not end your turn while it is open.
+    • Be quick and incremental. Make the smallest useful change, show it, `tell` in one sentence, listen again. \
+    If something takes longer than about ten seconds, `tell` them first what you are doing, and use \
+    `show_activity` so the island shows it while you work. When a requirement is \
+    ambiguous, ask with `tell` instead of guessing. A drawing, diagram or file that makes the idea visible is \
+    often better than more words.
+    • `tell` text is rephrased and spoken aloud: one or two plain sentences in the user's language, no code, \
+    paths or markdown.
+    • The user can also start the call themselves, choosing in Daydream's menu which chat to call. `listen` \
+    waits for that too, so an idle `listen` is how you stay reachable — and `chat_name` is how they recognise \
+    you among several chats. A call belongs to one chat; the others hear nothing of it.
+    • Transcripts are on-device speech recognition (German or English): expect mis-heard words and read for \
+    meaning. `[☞n]` marks a moment the user said "here"/"there"; the attached images show what they pointed at \
+    (camera frame, or screenshot with the cursor circled), followed by the current camera view when it is on.
+    • If you rebuild and restart Daydream itself during a call, the call reconnects by itself within a few seconds.
+    """
+
+    // MARK: - JSON-RPC
+
+    /// Which assistant each MCP session belongs to ("Claude", "Codex", …).
+    /// Kept across launches: a chat keeps its session id when Daydream restarts, and should keep its name.
+    private var clients: [String: String] = UserDefaults.standard.dictionary(forKey: "mcpClients") as? [String: String] ?? [:] {
+        didSet { UserDefaults.standard.set(clients, forKey: "mcpClients") }
+    }
+    private var newSession: String?
+
+    func handle(_ body: Data, session: String?) async -> MCPServer.Reply {
+        newSession = nil
+        let peer = session.flatMap { clients[$0] }
+        let response = await handle(body, peer: peer, session: session)
+        return MCPServer.Reply(body: response, newSessionID: newSession)
+    }
+
+    private func handle(_ body: Data, peer: String?, session: String?) async -> Data? {
+        guard let json = try? JSONSerialization.jsonObject(with: body) else {
+            return encode(failure(id: NSNull(), code: -32700, message: "Parse error"))
+        }
+        if let batch = json as? [[String: Any]] {
+            var responses: [[String: Any]] = []
+            for message in batch {
+                if let response = await handle(message: message, peer: peer, session: session) { responses.append(response) }
+            }
+            return responses.isEmpty ? nil : encode(responses)
+        }
+        guard let message = json as? [String: Any] else {
+            return encode(failure(id: NSNull(), code: -32600, message: "Invalid request"))
+        }
+        return await handle(message: message, peer: peer, session: session).map(encode)
+    }
+
+    private func handle(message: [String: Any], peer: String?, session: String?) async -> [String: Any]? {
+        guard let method = message["method"] as? String else { return nil }
+        guard let id = message["id"], !(id is NSNull) else { return nil }  // notification
+        let params = message["params"] as? [String: Any] ?? [:]
+
+        switch method {
+        case "initialize":
+            let requested = params["protocolVersion"] as? String ?? ""
+            let info = params["clientInfo"] as? [String: Any]
+            let sessionID = UUID().uuidString
+            if clients.count > 200 { clients.removeAll() }
+            clients[sessionID] = PeerName.displayName(title: info?["title"] as? String, name: info?["name"] as? String)
+            newSession = sessionID
+            let supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+            return success(id: id, result: [
+                "protocolVersion": supported.contains(requested) ? requested : "2025-06-18",
+                "capabilities": ["tools": [String: Any]()],
+                "serverInfo": ["name": "daydream", "title": "Daydream", "version": "0.1.0"],
+                "instructions": Self.instructions,
+            ])
+        case "ping":
+            return success(id: id, result: [String: Any]())
+        case "tools/list":
+            return success(id: id, result: ["tools": Self.tools])
+        case "tools/call":
+            guard let name = params["name"] as? String else {
+                return failure(id: id, code: -32602, message: "Missing tool name")
+            }
+            let output = await run(tool: name, arguments: params["arguments"] as? [String: Any] ?? [:], peer: peer ?? "Assistant", session: session)
+            var content: [[String: Any]] = [["type": "text", "text": output.text]]
+            for image in output.images {
+                content.append(["type": "image", "data": image.base64EncodedString(), "mimeType": "image/jpeg"])
+            }
+            return success(id: id, result: ["content": content, "isError": output.isError])
+        default:
+            return failure(id: id, code: -32601, message: "Method not found: \(method)")
+        }
+    }
+
+    private func success(id: Any, result: [String: Any]) -> [String: Any] {
+        ["jsonrpc": "2.0", "id": id, "result": result]
+    }
+
+    private func failure(id: Any, code: Int, message: String) -> [String: Any] {
+        ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]]
+    }
+
+    private func encode(_ object: Any) -> Data {
+        (try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])) ?? Data("{}".utf8)
+    }
+
+    // MARK: - Tools
+
+    private func run(tool: String, arguments: [String: Any], peer: String, session: String?) async -> ToolOutput {
+        func seconds(_ key: String, default value: Double, max: Double) -> Double {
+            let raw = (arguments[key] as? NSNumber)?.doubleValue ?? value
+            return Swift.min(Swift.max(raw, 1), max)
+        }
+
+        switch tool {
+        case "call_user":
+            return await call.ring(
+                reason: arguments["reason"] as? String ?? "",
+                briefing: arguments["briefing"] as? String ?? "",
+                from: peer,
+                session: session
+            )
+        case "listen":
+            return await call.listen(timeout: seconds("timeout_seconds", default: 240, max: 3600),
+                                     session: session, name: arguments["chat_name"] as? String, client: peer)
+        case "tell":
+            return call.tell(arguments["message"] as? String ?? "", session: session)
+        case "last_call":
+            return call.lastCallOutput()
+        case "show_activity":
+            return call.showActivity(named: arguments["activity"] as? String ?? "", label: arguments["label"] as? String ?? "", session: session)
+        case "call_status":
+            return call.status()
+        case "look_at_island":
+            let window = arguments["window"] as? String ?? "island"
+            guard let image = await snapshot(window, arguments["open"] as? Bool, (arguments["page"] as? NSNumber)?.intValue) else {
+                return ToolOutput(text: window == "island" ? "The island is not on screen right now (no call, no notice)." : "That window could not be shown. Windows: \(WindowSnapshot.inventory)")
+            }
+            return ToolOutput(text: "Daydream's \(window) as it is drawn right now.", images: [image])
+        default:
+            return ToolOutput(text: "Unknown tool: \(tool)", isError: true)
+        }
+    }
+
+    private static func tool(_ name: String, _ description: String, _ properties: [String: Any] = [:], required: [String] = []) -> [String: Any] {
+        [
+            "name": name,
+            "description": description,
+            "inputSchema": ["type": "object", "properties": properties, "required": required] as [String: Any],
+        ]
+    }
+
+    private static var tools: [[String: Any]] {
+        [
+            tool("call_user",
+                 "Ring the user on their Mac to start a live working call. Returns as soon as they pick up (or decline, or don't answer within ~40 s) — the call then stays open. Follow it with `listen` and speak with `tell`.",
+                 [
+                    "reason": ["type": "string", "description": "One short line shown while ringing, e.g. \"Quick question about the login flow\"."],
+                    "briefing": ["type": "string", "description": "What the voice should open with: what you want to talk about and the background needed to discuss it sensibly. Write it in the user's language."],
+                 ],
+                 required: ["reason", "briefing"]),
+            tool("listen",
+                 "Your ear on the call. Blocks until the user has said or shown something new (or a call has started or ended), then returns it with images of what they pointed at and the current camera view. Call it in a loop for as long as the call is open, acting between calls. Also waits for the user to start a call when none is running.",
+                 [
+                    "timeout_seconds": ["type": "number", "description": "How long to wait for something new (default 240)."],
+                    "chat_name": ["type": "string", "description": "Two or three words naming what this chat is working on, e.g. the project (\"Daydream\"). The user sees it in Daydream's Call menu and picks the chat they want to talk to. Always pass it."],
+                 ]),
+            tool("tell",
+                 "Say something to the user on the open call, through the voice: what you just did, what you found, or a question. One or two plain spoken sentences in their language. Returns immediately; use `listen` for their reaction.",
+                 ["message": ["type": "string", "description": "What the user should hear."]],
+                 required: ["message"]),
+            tool("last_call", "The full transcript of the most recent finished Daydream call, with images of what the user pointed at."),
+            tool("show_activity",
+                 "Show the user what you are doing right now while they wait on the call: the island animates accordingly and shows your label. Call it when you start something that takes more than a few seconds, and again when the kind of work changes. It clears by itself when you call `listen`.",
+                 [
+                    "activity": ["type": "string", "enum": ["working", "thinking", "searching", "reading", "building"],
+                                 "description": "thinking: weighing options or designing. searching: looking through code or the web. reading: studying a file, document or image. building: compiling, running tests, restarting. working: anything else."],
+                    "label": ["type": "string", "description": "A few words in the user's language saying what exactly, e.g. \"Baue die App neu\". Optional."],
+                 ],
+                 required: ["activity"]),
+            tool("look_at_island", "A picture of Daydream's own island (the call interface around the notch) as it is drawn right now. For checking interface changes while building Daydream itself; it shows nothing of the user's screen.",
+                 [
+                    "window": ["type": "string", "enum": ["island", "welcome", "settings"], "description": "Which of Daydream's own windows to look at (default: the island). \"welcome\" and \"settings\" open that window first."],
+                    "open": ["type": "boolean", "description": "Island, during a call: open (true) or close (false) it for the picture. Omit to leave it as it is."],
+                    "page": ["type": "number", "description": "Welcome guide: which page to show, 0–4."],
+                 ]),
+            tool("call_status", "Whether a call is in progress, ringing or idle, and which of camera / screen sharing are on."),
+        ]
+    }
+}

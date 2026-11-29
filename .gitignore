@@ -1,0 +1,17 @@
+.build/
+build/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+Packages/*/.build/
+
+# Never commit signing material or local secrets.
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
+.env
+.env.*
+AuthKey_*.p8
