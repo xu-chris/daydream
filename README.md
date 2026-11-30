@@ -66,11 +66,13 @@ Speech is transcribed on the Mac. Transcripts of finished calls are saved to `~/
 
 ## Releases
 
-Releases make themselves from the commits.
+Releases are started by hand; what goes into them comes from the commits.
 
 1. Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: …`, `fix: …`).
-2. When CI has passed on `main`, the **Release** workflow works out the next version from the commits since the last release (the `github-tag-action`, run dry: `feat` → minor, `fix`/`perf` → patch, breaking → major). Pushes without a `feat`, `fix` or `perf` release nothing.
-3. It then builds the app on a macOS runner (`Scripts/release-build.sh`) and packs it as a disk image. Only when that has succeeded does it tag the commit and publish the GitHub release, with the image attached and notes written from those commits: a build that fails leaves no tag and no release behind.
+2. Nothing is released by pushing. To release what is on `main`, run the **Release** workflow by hand ("Run workflow" on GitHub, or `gh workflow run Release`). [Release Please](https://github.com/googleapis/release-please) then opens a pull request named "release X.Y.Z" — or brings the open one up to date — with the next version (`feat` → minor, `fix`/`perf` → patch, breaking → major) and the notes for it in `CHANGELOG.md`. The notes can be edited there.
+3. Merging that pull request is the release. Once CI has passed on the merged commit, the workflow builds the app on a macOS runner (`Scripts/release-build.sh`) and packs it as a disk image. Only when that has succeeded does it tag the commit and publish the GitHub release, with the image attached: a build that fails leaves no tag and no release behind.
+
+Release Please needs one repository setting: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
 
 Without further setup the attached image is named `…-unsigned.dmg`: it is signed only for the machine that built it, and macOS warns before opening it. For an image that opens on any Mac, add these repository secrets (Settings → Secrets and variables → Actions):
 

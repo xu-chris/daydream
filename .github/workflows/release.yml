@@ -1,25 +1,31 @@
 name: Release
 
-# After CI has passed on main: if the commits since the last release call for a new one
-# (Conventional Commits: feat → minor, fix or perf → patch, breaking → major), build the app — and only when that has succeeded, tag the
-# commit and publish the release, with notes written from those commits and the disk image
-# attached. A build that fails leaves no tag and no release behind.
+# Releases are made by hand, in two steps, with Release Please keeping the books:
+#
+#   1. Run this workflow ("Run workflow" on GitHub, or `gh workflow run Release`). It opens — or
+#      brings up to date — a pull request named "release X.Y.Z": the next version worked out
+#      from the commits on main since the last release (Conventional Commits: feat → minor,
+#      fix or perf → patch, breaking → major), and the notes for it in CHANGELOG.md. Nothing is
+#      released yet; the notes can be edited in the pull request.
+#   2. Merge that pull request. Once CI has passed on the merged commit, the app is built,
+#      signed and notarized — and only when that has succeeded is the commit tagged and the
+#      release published, with the disk image attached. A build that fails leaves no tag and
+#      no release behind; fix it on main, and the same version is tried again.
+#
+# Commits that land on main in between are simply part of the next release.
 on:
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Leave empty to prepare the next release. Only to build an existing release again, give its version without the v (e.g. 0.4.4).
+        required: false
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  # By hand: build an existing release again and attach the image (its tag must contain
-  # Scripts/release-build.sh).
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Version of an existing release, without the v (e.g. 0.2.0)
-        required: true
 
-# The one thing this workflow may write: tags and releases.
-permissions:
-  contents: write
+# Each job is given only what it needs.
+permissions: {}
 
 # One release at a time, in order.
 concurrency:
@@ -27,27 +33,56 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  plan:
-    name: Plan
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+  propose:
+    name: Open the release pull request
+    if: github.event_name == 'workflow_dispatch' && inputs.rebuild == ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      version: ${{ inputs.version || steps.next.outputs.new_version }}
-      notes: ${{ steps.next.outputs.changelog }}
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      # Only works out the next version and the notes from the commits since the last tag
-      # (dry run): the tag itself is made at the very end, with the release. Commits that are
-      # neither feat, fix nor perf give no version, and the workflow stops here.
-      - name: Work out the next version
-        id: next
-        if: github.event_name != 'workflow_dispatch'
-        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7
+      # Only the pull request: the tag and the release are made below, after the build.
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
-          github_token: ${{ github.token }}
-          commit_sha: ${{ github.event.workflow_run.head_sha }}
-          default_bump: false
-          dry_run: true
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-release: true
+
+  plan:
+    name: Plan
+    if: (github.event_name == 'workflow_dispatch' && inputs.rebuild != '') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      # The version main says it is (written by the merged release pull request) is released
+      # when it has no tag yet. Every other push to main finds its version tagged and stops here.
+      - name: See whether main carries an unreleased version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REBUILD: ${{ inputs.rebuild }}
+        run: |
+          if [[ -n "$REBUILD" ]]; then
+            echo "version=$REBUILD" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=$(jq -r '."."' .release-please-manifest.json)
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+            echo "v$version is already released."
+            echo "version=" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
 
   release:
     name: Build and publish
@@ -55,14 +90,17 @@ jobs:
     if: needs.plan.outputs.version != ''
     runs-on: macos-26
     timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      # A new release is built from the commit CI passed on; there is no tag yet. By hand, an
-      # existing release is built again from its tag.
+      # A new release is built from the commit CI passed on; there is no tag yet. An existing
+      # release is built again from its tag.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || format('v{0}', inputs.version) }}
+          ref: ${{ github.event.workflow_run.head_sha || format('v{0}', inputs.rebuild) }}
           persist-credentials: false
 
       - name: Select the newest Xcode
@@ -123,12 +161,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ github.event.workflow_run.head_sha }}
-          NOTES: ${{ needs.plan.outputs.notes }}
         run: |
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "v$VERSION" build/release/* --repo "$GITHUB_REPOSITORY" --clobber
             exit 0
           fi
-          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes.md"
+          # This version's section of the changelog, without its heading.
+          awk -v version="$VERSION" '
+            /^## / { if (found) exit; if (index($0, "## [" version "]") == 1 || index($0, "## " version " ") == 1) { found = 1; next } }
+            found' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
           gh release create "v$VERSION" build/release/* --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
             --title "Daydream $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      # Release Please marks its pull request as waiting for a tag, and opens no new one while
+      # one waits. The tag was made here, so the mark is moved here.
+      - name: Tell Release Please it is released
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          waiting=$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --label "autorelease: pending" --json number --jq '.[].number')
+          [[ -z "$waiting" ]] && exit 0
+          gh label create "autorelease: tagged" --repo "$GITHUB_REPOSITORY" --color ededed --force
+          for number in $waiting; do
+            gh pr edit "$number" --repo "$GITHUB_REPOSITORY" --remove-label "autorelease: pending" --add-label "autorelease: tagged"
+          done
