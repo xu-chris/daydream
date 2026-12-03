@@ -21,9 +21,13 @@ struct NotchView: View {
         reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.36, dampingFraction: 1)
     }
 
-    /// With Reduce Motion, things fade instead of travelling.
-    private var dropIn: AnyTransition {
-        reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top))
+    /// Messages rise into place from below, the way a chat's do, and carry on upward when
+    /// they go. With Reduce Motion, they fade instead of travelling.
+    private var riseIn: AnyTransition {
+        reduceMotion ? .opacity : .asymmetric(
+            insertion: .opacity.combined(with: .move(edge: .bottom)),
+            removal: .opacity.combined(with: .move(edge: .top))
+        )
     }
 
     var body: some View {
@@ -47,7 +51,7 @@ struct NotchView: View {
             if expanded, call.phase == .active {
                 Captions(call: call)
                     .frame(width: size.width - 2 * NotchShape.shoulder)
-                    .transition(dropIn)
+                    .transition(riseIn)
                     .allowsHitTesting(false)
             }
         }

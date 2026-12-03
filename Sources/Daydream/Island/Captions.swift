@@ -8,9 +8,13 @@ struct Captions: View {
     let call: CallManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// With Reduce Motion, things fade instead of travelling.
-    private var dropIn: AnyTransition {
-        reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top))
+    /// Messages rise into place from below, the way a chat's do, and carry on upward when
+    /// they go. With Reduce Motion, they fade instead of travelling.
+    private var riseIn: AnyTransition {
+        reduceMotion ? .opacity : .asymmetric(
+            insertion: .opacity.combined(with: .move(edge: .bottom)),
+            removal: .opacity.combined(with: .move(edge: .top))
+        )
     }
 
     /// The conversation as message bubbles: theirs on the left, yours on the right.
@@ -48,7 +52,7 @@ struct Captions: View {
             .background(Theme.theirs, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .floatingBelowIsland()
             .frame(maxWidth: .infinity, alignment: .center)
-            .transition(dropIn)
+            .transition(riseIn)
             .accessibilityLabel("\(call.peerName) is thinking")
     }
 
@@ -70,7 +74,7 @@ struct Captions: View {
         .background(Theme.theirs.opacity(0.92), in: Capsule())
         .floatingBelowIsland()
         .frame(maxWidth: .infinity, alignment: .center)
-        .transition(dropIn)
+        .transition(riseIn)
         .animation(.easeOut(duration: 0.15), value: workLabel)
         .accessibilityLabel("\(call.peerName): \(workLabel)")
     }
@@ -109,7 +113,7 @@ struct Captions: View {
             // Centred under the island, so they stay put instead of drifting to one side.
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.horizontal, 20)
-            .transition(dropIn)
+            .transition(riseIn)
             // The bubble grows into its new size as words arrive, instead of jumping to it.
             .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1), value: text)
             .accessibilityLabel("\(mine ? "You" : call.peerName): \(text)")
