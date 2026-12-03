@@ -81,7 +81,8 @@ export function Screen({ width, glyph = 'idle', children }: { width: number; gly
           <span className="dd-menubar__item" data-target="glyph" data-on={glyph === 'call' || undefined}>
             <Glyph onCall={glyph === 'call'} />
           </span>
-          <span className="dd-menubar__clock">Tue 9:41</span>
+          {/* On a narrow screen the open island covers it, and only its last digits would peek out */}
+          {width >= 430 && <span className="dd-menubar__clock">Tue 9:41</span>}
         </span>
       </div>
       {children}

@@ -79,16 +79,19 @@ export default function App() {
             { icon: <Scribble weight="light" />, x: '3%', y: '38%', size: 160, turn: 6 },
           ]}
         />
-        <img className="head__icon" src="icon.png" alt="Daydream’s icon" width={168} height={168} />
-        <h1>Daydream</h1>
-        <p className="head__tagline">Show your AI what you mean</p>
-        <p className="head__intro">
-          Hold a <em className="marker">sketch</em> under your MacBook’s camera, point at it and say <Ring>here</Ring>. Daydream
-          puts you on a call with the assistant you already use, and it gets to work while you talk.
-        </p>
-        <Download />
-        <div className="head__scene">
-          <Replay label="A breadboard sketched on paper lies under the camera. The assistant draws it again, clean, and asks what happens if the payment fails. A finger points at the cart, you say “Then back here, to the cart”, and the way back is drawn.">
+        <div className="head__text">
+          <img className="head__icon" src="icon.png" alt="Daydream’s icon" width={168} height={168} />
+          <h1>Daydream</h1>
+          <p className="head__tagline">Show your AI what you mean</p>
+          <p className="head__intro">
+            Hold a <em className="marker">sketch</em> under your MacBook’s camera, point and say <Ring>here</Ring>. Your
+            assistant sees the very spot you mean.
+          </p>
+          <Download />
+        </div>
+        {/* Beside the words on a desktop, the island alone, a little larger than life (data-ss-fill) */}
+        <div className="head__scene" data-ss-fill>
+          <Replay label="A call in the notch, the camera on a breadboard sketched on paper. The assistant asks what happens if the payment fails; a finger points at the cart and you say “Then back here, to the cart.”">
             <Hero />
           </Replay>
         </div>

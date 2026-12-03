@@ -98,6 +98,36 @@ ul {
   position: relative;
 }
 
+/* On a desktop the words stand on the left and the call plays beside them,
+   so the whole head fits above the fold */
+@media (min-width: 1001px) {
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 460px;
+    column-gap: 64px;
+    align-items: center;
+    padding-top: 64px;
+    padding-bottom: 150px;
+    text-align: left;
+  }
+
+  .head .head__icon {
+    width: 128px;
+    height: 128px;
+  }
+
+  .head .head__intro {
+    max-width: 560px;
+    margin-left: 0;
+    font-size: 32px;
+  }
+
+  .head .head__scene {
+    max-width: none;
+    margin: 0;
+  }
+}
+
 .head__icon {
   width: 168px;
   height: 168px;
@@ -167,6 +197,13 @@ ul {
 .head__scene {
   max-width: 1000px;
   margin: 56px auto 0;
+}
+
+/* Below the wide scene's width it shows the island alone; keep that from growing large */
+@media (max-width: 760px) {
+  .head__scene {
+    max-width: 420px;
+  }
 }
 
 /* ---- download ---- */
