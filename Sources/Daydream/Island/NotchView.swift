@@ -34,7 +34,7 @@ struct NotchView: View {
         let size = model.size(for: call)
         let expanded = model.isExpanded(call) && model.presented
 
-        VStack(spacing: 8) {
+        VStack(spacing: Captions.gap) {
             ZStack(alignment: .top) {
                 NotchShape(bottomRadius: expanded ? NotchModel.inset + 15 : 13)
                     .fill(.black)

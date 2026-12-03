@@ -6,6 +6,8 @@ import SwiftUI
 /// is busy with. A view of its own so that a streamed word redraws these bubbles and nothing else.
 struct Captions: View {
     let call: CallManager
+    /// The space between two bubbles, and between the island and the first: one rhythm all the way down.
+    static let gap: CGFloat = 8
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Messages rise into place from below, the way a chat's do, and carry on upward when
@@ -22,7 +24,7 @@ struct Captions: View {
         // In the order things happen: what you said, then the answer — or, until there is
         // one, a sign that it is on its way. While you talk, the previous answer steps aside.
         let showsAnswer = !call.claudeCaption.isEmpty && !call.userTalking && !call.thinking
-        return VStack(spacing: 5) {
+        return VStack(spacing: Self.gap) {
             if !call.userCaption.isEmpty {
                 bubble(call.userCaption, mine: true, live: call.userTalking && !call.claudeSpeaking)
             }
