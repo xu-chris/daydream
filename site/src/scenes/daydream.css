@@ -1,0 +1,870 @@
+/* Daydream's shared scene parts. Units are points, shown 1:1. */
+
+.dd-screen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  /* A soft wallpaper in the icon's blue and violet, light enough that the black island leads */
+  background:
+    radial-gradient(60% 70% at 18% 0%, rgba(150, 170, 245, 0.55), rgba(150, 170, 245, 0) 70%),
+    radial-gradient(55% 65% at 92% 10%, rgba(178, 150, 236, 0.5), rgba(178, 150, 236, 0) 70%),
+    linear-gradient(180deg, #c9d2f2 0%, #d8d0f0 55%, #e6e1f3 100%);
+}
+
+/* ---- the menu bar ---- */
+
+.dd-menubar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 14px;
+  color: #1d1d1f;
+  background: rgba(255, 255, 255, 0.34);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+
+.dd-menubar__menus,
+.dd-menubar__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dd-menubar .ss-bar {
+  background: rgba(29, 29, 31, 0.42);
+}
+
+.dd-menubar__item {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 22px;
+  border-radius: 6px;
+  color: #1d1d1f;
+  transition: background-color 0.15s ease;
+}
+
+/* Clicked: the menu bar lights the item, and the mark turns into its call tile from the click on */
+.dd-menubar__item[data-pressed],
+.dd-menubar__item[data-on] {
+  background: rgba(29, 29, 31, 0.12);
+}
+
+.dd-menubar__clock {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+/* ---- the island ---- */
+
+.dd-island {
+  position: absolute;
+  top: 0;
+  z-index: 5;
+  background: #000;
+  color: #fff;
+  transition-property: left, width, height, border-radius;
+  transition-duration: 560ms;
+  will-change: left, width, height;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+
+/* The notch's shoulders flare into the top edge of the screen */
+.dd-island::before,
+.dd-island::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 7px;
+}
+
+.dd-island::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 100%, transparent 6.6px, #000 7px);
+}
+
+.dd-island::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent 6.6px, #000 7px);
+}
+
+/* The island's content sits above the shape, in a frame centred on the notch */
+.dd-island-frame {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 6;
+  color: #fff;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+
+/* Content: out quickly, in once the shape is mostly there, sharpening as it comes */
+.dd-item {
+  position: absolute;
+  opacity: 0;
+  scale: 0.94;
+  filter: blur(6px);
+  transform-origin: 50% 0;
+  pointer-events: none;
+  will-change: transform, filter, opacity;
+  transition:
+    opacity 0.12s ease-in,
+    scale 0.14s ease-in,
+    filter 0.12s ease-in,
+    transform 0.56s;
+}
+
+.dd-item[data-on] {
+  opacity: 1;
+  scale: 1;
+  filter: blur(0);
+  pointer-events: auto;
+  transition:
+    opacity 0.24s ease-out 0.16s,
+    scale 0.4s cubic-bezier(0.25, 1, 0.5, 1) 0.16s,
+    filter 0.26s ease-out 0.16s,
+    transform 0.56s;
+}
+
+.dd-ear {
+  top: 0;
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+
+.dd-strip-hit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 30px;
+}
+
+.dd-strip-row {
+  display: flex;
+  gap: 4px;
+}
+
+.dd-strip-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 22px;
+  border-radius: 8px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background-color 0.12s ease, scale 0.12s ease;
+}
+
+.dd-strip-btn[data-kind="leave"] {
+  background: #ed453d;
+}
+
+.dd-strip-btn[data-wide] {
+  width: 38px;
+  border-radius: 11px;
+}
+
+.dd-strip-btn[data-hover] {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.dd-strip-btn[data-kind="leave"][data-hover] {
+  background: #f25a52;
+}
+
+.dd-strip-btn[data-pressed] {
+  scale: 0.96;
+}
+
+/* ---- the call's status ---- */
+
+.dd-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dd-status__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ed453d;
+}
+
+.dd-status__time {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+  min-width: 28px;
+}
+
+.dd-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 16px;
+  flex: none;
+}
+
+.dd-bars__bar {
+  width: 3px;
+  height: 4px;
+  border-radius: 1.5px;
+  background: rgba(255, 255, 255, 0.95);
+  transition: height 0.09s ease-out;
+}
+
+.dd-bars[data-mode="quiet"] .dd-bars__bar {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+/* Talking: an uneven, lively rise and fall, each bar on its own beat */
+.dd-bars[data-mode="mic"] .dd-bars__bar,
+.dd-bars[data-mode="speaking"] .dd-bars__bar {
+  animation: dd-talk 0.62s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.23s);
+}
+
+.dd-bars[data-mode="speaking"] .dd-bars__bar {
+  animation-duration: 0.5s;
+}
+
+.dd-bars[data-mode="mic"] .dd-bars__bar:nth-child(2),
+.dd-bars[data-mode="speaking"] .dd-bars__bar:nth-child(3) {
+  animation-name: dd-talk-tall;
+}
+
+/* Thinking: one soft bump runs through the bars */
+.dd-bars[data-mode="thinking"] .dd-bars__bar {
+  animation: dd-wave 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.14s);
+}
+
+/* Working: the bars rise one after the other into a staircase, then sink back together */
+.dd-bars[data-mode="working"] .dd-bars__bar {
+  animation: dd-stair 2.8s ease-in-out infinite;
+  --top: calc(7px + var(--i) * 2.2px);
+}
+
+.dd-bars[data-mode="working"] .dd-bars__bar:nth-child(1) { animation-name: dd-stair-1; }
+.dd-bars[data-mode="working"] .dd-bars__bar:nth-child(2) { animation-name: dd-stair-2; }
+.dd-bars[data-mode="working"] .dd-bars__bar:nth-child(3) { animation-name: dd-stair-3; }
+.dd-bars[data-mode="working"] .dd-bars__bar:nth-child(4) { animation-name: dd-stair-4; }
+
+@keyframes dd-talk {
+  0% { height: 4px; }
+  45% { height: 9px; }
+  100% { height: 6px; }
+}
+
+@keyframes dd-talk-tall {
+  0% { height: 6px; }
+  55% { height: 14px; }
+  100% { height: 9px; }
+}
+
+@keyframes dd-wave {
+  0%, 100% { height: 4px; }
+  35% { height: 12px; }
+  70% { height: 4px; }
+}
+
+@keyframes dd-stair-1 { 0%, 4% { height: 4px; } 20%, 70% { height: 7px; } 95%, 100% { height: 4px; } }
+@keyframes dd-stair-2 { 0%, 14% { height: 4px; } 30%, 70% { height: 9.2px; } 95%, 100% { height: 4px; } }
+@keyframes dd-stair-3 { 0%, 24% { height: 4px; } 40%, 70% { height: 11.4px; } 95%, 100% { height: 4px; } }
+@keyframes dd-stair-4 { 0%, 34% { height: 4px; } 50%, 70% { height: 13.6px; } 95%, 100% { height: 4px; } }
+
+/* ---- ringing ---- */
+
+.dd-dial {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dd-dial__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dd-dial__icon {
+  color: #33c76b;
+  animation: dd-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes dd-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* ---- the open call ---- */
+
+.dd-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dd-tile {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 15px;
+  color: #8c8c8c;
+  background: rgba(255, 255, 255, 0.09);
+  transition: background-color 0.15s ease-out, color 0.15s ease-out, scale 0.12s ease;
+}
+
+.dd-tile[data-on] {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.dd-tile[data-tint] {
+  color: #fff;
+  background: #ed453d;
+}
+
+.dd-tile[data-hover]:not([data-tint]) {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.dd-tile[data-pressed] {
+  scale: 0.96;
+}
+
+/* ---- the chooser ---- */
+
+.dd-chooser__title {
+  height: 17px;
+  margin: 0 0 10px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.dd-chooser__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 0.12s ease, scale 0.12s ease;
+}
+
+.dd-row[data-quiet] {
+  margin-top: 6px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.dd-row[data-hover] {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.dd-row[data-quiet][data-hover] {
+  background: rgba(255, 255, 255, 0.19);
+}
+
+.dd-row[data-pressed] {
+  scale: 0.97;
+}
+
+.dd-row__icon {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+}
+
+.dd-row[data-quiet] .dd-row__icon {
+  color: #b3b3b3;
+}
+
+.dd-row__words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dd-row__title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dd-row__detail {
+  font-size: 11px;
+  line-height: 14px;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dd-row__call {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 22px;
+  flex: none;
+  border-radius: 11px;
+  background: #33c76b;
+}
+
+.dd-row[data-quiet] .dd-row__call {
+  background: rgba(51, 199, 107, 0.55);
+}
+
+/* ---- captions ---- */
+
+.dd-captions {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  pointer-events: none;
+}
+
+/* Each line opens its own room, so the lines below move with it */
+.dd-caption-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  transition: grid-template-rows 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.dd-caption-slot[data-show] {
+  grid-template-rows: 1fr;
+}
+
+.dd-caption-slot__inner {
+  will-change: transform;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 0;
+  padding-top: 5px;
+  overflow: visible;
+  opacity: 0;
+  translate: 0 -6px;
+  transition: opacity 0.18s ease-out, translate 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.dd-caption-slot[data-show] .dd-caption-slot__inner {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0.08s;
+}
+
+.dd-caption-slot:not([data-show]) {
+  transition-delay: 0.1s;
+}
+
+.dd-bubble {
+  max-width: 100%;
+  padding: 6px 11px;
+  border-radius: 14px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #fff;
+  background: #3d3d3d;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+/* The surface eases to the size of the words it holds; the words never reflow inside it */
+.dd-grow {
+  position: relative;
+  display: block;
+  box-sizing: content-box;
+  overflow: hidden;
+  will-change: transform;
+  transition: width 0.22s cubic-bezier(0.25, 1, 0.5, 1), height 0.22s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.dd-grow__text {
+  position: absolute;
+  top: 6px;
+  left: 11px;
+  width: max-content;
+  max-width: var(--dd-bubble-max, 276px);
+}
+
+.dd-bubble[data-kind="mine"] {
+  background: #0a7afa;
+  border-bottom-right-radius: 5px;
+}
+
+.dd-bubble[data-kind="theirs"] {
+  border-bottom-left-radius: 5px;
+}
+
+.dd-bubble--thinking {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  padding: 0 12px;
+}
+
+.dd-bubble--thinking svg {
+  animation: dd-pulse 1s ease-in-out infinite;
+}
+
+.dd-bubble--working {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+  background: #000;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.dd-bubble--working .dd-bars {
+  margin: -2px -2px;
+}
+
+/* A new word settles in where it lands */
+.dd-word {
+  animation: dd-word-in 0.35s ease-out both;
+}
+
+@keyframes dd-word-in {
+  from { opacity: 0; filter: blur(3px); }
+  to { opacity: 1; filter: blur(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-item,
+  .dd-item[data-on] {
+    filter: none;
+    scale: 1;
+  }
+
+  .dd-bars__bar,
+  .dd-word,
+  .dd-dial__icon,
+  .dd-bubble--thinking svg {
+    animation: none !important;
+  }
+
+  .dd-caption-slot__inner {
+    translate: none;
+  }
+}
+
+/* ---- the camera picture in the island ---- */
+
+.dd-preview {
+  overflow: hidden;
+  border-radius: 15px;
+  background: #1c1c1e;
+}
+
+.dd-preview > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The bright frame each time something is captured (CaptureFlash) */
+.dd-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+  box-shadow: inset 0 0 0 3px #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dd-flash[data-lit] {
+  animation: dd-flash 0.45s ease-out;
+}
+
+@keyframes dd-flash {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
+
+/* The breadboard's handwriting on paper */
+.sk-hand-text {
+  font-family: Caveat, "Bradley Hand", "Marker Felt", cursive;
+  font-weight: 600;
+}
+
+/* The breadboard set clean: places underlined, arrows to where things lead */
+.bb {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-size: 12px;
+  fill: #3a3a3c;
+}
+
+.bb .bb-place {
+  font-size: 14px;
+  font-weight: 700;
+  fill: #1d1d1f;
+}
+
+.bb .bb-rule {
+  stroke: #1d1d1f;
+  stroke-width: 1.5;
+}
+
+.bb .bb-arrow,
+.bb .bb-head {
+  fill: none;
+  stroke: #8e8e93;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Each part settles in as it is drawn; arrows draw along their length */
+.bb .bb-in {
+  opacity: 0;
+  translate: 0 4px;
+  transition: opacity 0.3s ease-out, translate 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.bb .bb-in[data-on] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.bb .bb-arrow {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.5, 0, 0.2, 1) 0.1s;
+}
+
+.bb .bb-in[data-on] .bb-arrow {
+  stroke-dashoffset: 0;
+}
+
+.bb .bb-head {
+  opacity: 0;
+  transition: opacity 0.15s ease-out 0.45s;
+}
+
+.bb .bb-in[data-on] .bb-head {
+  opacity: 1;
+}
+
+/* The place whose screen the prototype is showing */
+.bb .bb-lit {
+  fill: rgba(10, 122, 250, 0.1);
+  stroke: rgba(10, 122, 250, 0.45);
+  stroke-width: 1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.bb .bb-lit[data-on] {
+  opacity: 1;
+}
+
+/* The answer to the assistant's question, drawn where the finger was */
+.bb .bb-answer .bb-arrow,
+.bb .bb-answer .bb-head {
+  stroke: #0a7afa;
+  stroke-width: 1.6;
+}
+
+.bb .bb-note {
+  font-size: 10.5px;
+  font-style: italic;
+  fill: #0a7afa;
+}
+
+.bb .bb-ref {
+  font-size: 10px;
+  font-weight: 600;
+  fill: #0a7afa;
+}
+
+/* Editing by pointing: lines swap rather than bend, items glide to their new places */
+.bb .bb-line {
+  fill: none;
+  stroke: #8e8e93;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bb .bb-swap {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.bb .bb-swap[data-on] {
+  opacity: 1;
+}
+
+.bb .bb-shift,
+.bb .bb-move {
+  transition: translate 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.bb .bb-shift[data-down] {
+  translate: 0 18px;
+}
+
+.bb .bb-shift--up[data-up] {
+  translate: 0 -18px;
+}
+
+.bb .bb-move text {
+  transition: fill 0.3s ease;
+}
+
+.bb .bb-move[data-moved] {
+  translate: -122px -18px;
+}
+
+.bb .bb-move[data-moved] text {
+  font-weight: 600;
+  fill: #0a7afa;
+}
+
+.bb .bb-strike {
+  fill: none;
+  stroke: #ff453a;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.3s ease-out;
+}
+
+.bb .bb-gone {
+  transition: opacity 0.35s ease 0.4s;
+}
+
+.bb .bb-gone[data-gone] {
+  opacity: 0;
+}
+
+.bb .bb-gone[data-gone] .bb-strike {
+  stroke-dashoffset: 0;
+}
+
+/* The ring a pointing word makes around the pointer (PointerRing): white, two soft blinks */
+.bb .bb-ring {
+  fill: none;
+  stroke: #fff;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: bb-ring 0.4s ease-out both;
+}
+
+.bb .bb-ring--late {
+  animation-delay: 0.1s;
+}
+
+@keyframes bb-ring {
+  from { scale: 0.17; stroke-width: 3.5px; opacity: 0.95; }
+  to { scale: 1; stroke-width: 1.5px; opacity: 0; }
+}
+
+/* The numbered spot each one leaves: what the assistant receives as ☞1, ☞2, ☞3 */
+.bb .bb-pin {
+  opacity: 0;
+  scale: 0.6;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 0.2s ease-out, scale 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.bb .bb-pin[data-on] {
+  opacity: 1;
+  scale: 1;
+}
+
+.bb .bb-pin circle {
+  fill: #0a7afa;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.bb .bb-pin text {
+  font-size: 8px;
+  font-weight: 700;
+  fill: #fff;
+}
+
+/* The hand comes in along its own arm and leaves the same way */
+.sk-hand {
+  transform: translateY(280px);
+  transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.sk-hand[data-on] {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-flash[data-lit] {
+    animation: none;
+  }
+
+  .bb .bb-in {
+    translate: none;
+  }
+
+  .bb .bb-arrow {
+    stroke-dashoffset: 0;
+  }
+
+  .bb .bb-shift,
+  .bb .bb-move {
+    transition: none;
+  }
+
+  .bb .bb-ring--late {
+    display: none;
+  }
+
+  .sk-hand {
+    transform: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .sk-hand[data-on] {
+    opacity: 1;
+  }
+}

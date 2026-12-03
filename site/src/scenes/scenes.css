@@ -1,0 +1,391 @@
+/* Scene layouts. Every rule is scoped under .sc, the scenes' root class. */
+
+.sc .ss-stage {
+  overflow: hidden;
+  border-radius: 18px;
+  background: #d8d0f0;
+}
+
+.sc .sc-scale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/* The chat behind the island in the hero */
+.sc .sc-hero__window {
+  position: absolute;
+  box-shadow: var(--ss-shadow-hero);
+}
+
+.sc .sc-chats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+}
+
+.sc .sc-chats__new {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  margin-bottom: 8px;
+}
+
+.sc .sc-chats__row {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ss-text-strong);
+}
+
+.sc .sc-chats__row[data-selected] {
+  font-weight: 500;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.sc .sc-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  padding: 12px 28px 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ss-text-strong);
+  background: var(--ss-surface);
+}
+
+.sc .sc-chat__earlier {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sc .sc-chat__me {
+  align-self: flex-end;
+  max-width: 70%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #f0eef3;
+}
+
+.sc .sc-chat__me--bars {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  box-sizing: border-box;
+}
+
+.sc .sc-chat__ai {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-width: 92%;
+  padding: 4px 0;
+}
+
+.sc .sc-chat__ai--real {
+  display: block;
+  padding: 0;
+}
+
+.sc .sc-chat__composer {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-top: 10px;
+  padding: 0 16px;
+  border-radius: 14px;
+  color: var(--ss-text-faint);
+  background: var(--ss-surface);
+  box-shadow: inset 0 0 0 1px var(--ss-line), 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+/* The hero's chat is a narrow window */
+.sc-hero .sc-chat {
+  padding: 12px 14px 0;
+}
+
+/* What the chat receives from the call: the words, and the picture of what "here" pointed at */
+.sc .sc-heard {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.sc .sc-heard[data-on] {
+  grid-template-rows: 1fr;
+}
+
+.sc .sc-heard__inner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 0.25s ease-out, translate 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.sc .sc-heard[data-on] .sc-heard__inner {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0.1s;
+}
+
+.sc .sc-heard__card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: auto;
+  width: 86%;
+  padding: 6px 6px 10px;
+  border-radius: 16px;
+  background: #f0eef3;
+}
+
+.sc .sc-heard__shot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  border-radius: 11px;
+}
+
+.sc .sc-heard__shot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sc .sc-heard__mark {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.sc .sc-heard__said {
+  padding: 0 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.sc .sc-heard__ref {
+  padding: 0 4px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0a7afa;
+  background: rgba(10, 122, 250, 0.1);
+}
+
+/* The assistant looking at the camera on its own: a small row, like a tool call */
+.sc .sc-seen__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ss-text-faint);
+}
+
+.sc .sc-seen__thumb {
+  display: block;
+  overflow: hidden;
+  width: 42px;
+  aspect-ratio: 3 / 2;
+  border-radius: 5px;
+}
+
+.sc .sc-seen__thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Where the assistant draws the breadboard, on the right */
+.sc .sc-board {
+  height: 100%;
+  padding: 18px 18px 0;
+  background: var(--ss-surface);
+}
+
+.sc .sc-board svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sc .sc-board--edit {
+  padding: 16px 0 0;
+}
+
+.sc .sc-board--edit svg {
+  width: 244px;
+  margin: 0 auto;
+}
+
+/* The breadboard, smaller, beside the prototype made from it */
+.sc .sc-board--small {
+  padding: 14px 14px 0;
+}
+
+/* The prototype: it appears once built, and its screens slide like a navigation stack */
+.sc .sc-proto__window {
+  opacity: 0;
+  scale: 0.96;
+  translate: 0 10px;
+  transition: opacity 0.3s ease-out, scale 0.4s cubic-bezier(0.25, 1, 0.5, 1), translate 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.sc .sc-proto__window[data-on] {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+}
+
+.sc .sc-proto__viewport {
+  overflow: hidden;
+  height: 100%;
+  background: var(--ss-surface);
+}
+
+.sc .sc-proto__track {
+  display: flex;
+  height: 100%;
+  transition: translate 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.sc .sc-proto__screen {
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 16px;
+  font-size: 12px;
+  color: var(--ss-text-strong);
+}
+
+.sc .sc-proto__screen h4 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sc .sc-proto__items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc .sc-proto__items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.sc .sc-proto__items li > span:first-child {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+}
+
+.sc .sc-proto__items em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ss-text-faint);
+}
+
+.sc .sc-proto__add,
+.sc .sc-proto__pay {
+  transition: scale 0.12s ease-out, filter 0.12s ease-out;
+}
+
+.sc .sc-proto__add {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0a7afa;
+  background: rgba(10, 122, 250, 0.1);
+}
+
+.sc .sc-proto__pay {
+  margin-top: auto;
+  padding: 10px 0;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  color: #fff;
+  background: #0a7afa;
+}
+
+.sc .sc-proto__add[data-pressed],
+.sc .sc-proto__pay[data-pressed] {
+  scale: 0.95;
+  filter: brightness(0.92);
+}
+
+.sc .sc-proto__screen--paid {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.sc .sc-proto__check {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 22px;
+  color: #fff;
+  background: #34c759;
+}
+
+.sc .sc-proto__screen--paid dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 14px;
+  margin: 4px 0 0;
+}
+
+.sc .sc-proto__screen--paid dt {
+  color: var(--ss-text-faint);
+  text-align: right;
+}
+
+.sc .sc-proto__screen--paid dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc .sc-proto__track {
+    transition: none;
+  }
+
+  .sc .sc-proto__window {
+    scale: 1;
+    translate: 0 0;
+  }
+}
