@@ -1,5 +1,8 @@
 # Daydream
 
+> [!WARNING]
+> Daydream is an experiment. Expect rough edges, things that change or break between versions, and calls that don't always go as planned.
+
 A native macOS menu bar app that puts you on a live voice and video call with your AI assistant. You talk (German or English), hold a sketch up to the desk camera, and say "here" / "hier" to point; the assistant answers by voice and does the work while you talk. During a call Daydream lives around the MacBook notch.
 
 It is not only for programming. Go through a sketch, ask for an honest second opinion, have a hand-drawn diagram turned into a digital one, think a decision through — with whatever assistant you already use: Daydream connects to any that speaks MCP.
