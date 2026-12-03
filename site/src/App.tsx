@@ -50,7 +50,7 @@ function Download() {
         </span>
         <em>{VERSION ? `Version ${VERSION} for Mac` : 'For Mac'}</em>
       </a>
-      <p className="download__needs">Requires macOS 26 Tahoe or later and Claude Code.</p>
+      <p className="download__needs">Requires macOS 26 Tahoe or later, and Claude Code or Codex for the voice.</p>
     </div>
   )
 }
@@ -293,7 +293,7 @@ export default function App() {
 
       <section className="card card--download">
         <img src="icon.png" alt="" width={120} height={120} />
-        <h2>Pick up a pen</h2>
+        <h2>Just dream and talk or draw</h2>
         <Download />
       </section>
 
