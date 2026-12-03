@@ -94,7 +94,7 @@ export default function App() {
         </div>
       </header>
 
-      <section className="band band--paper">
+      <section className="band band--paper band--a">
         <Doodles
           items={[
             { icon: <Ruler weight="light" />, x: '44%', y: '8%', size: 170, turn: -24 },
@@ -128,7 +128,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="band band--flip band--dusk">
+      <section className="band band--dusk band--b">
         <Doodles
           items={[
             { icon: <FlowArrow weight="light" />, x: '6%', y: '12%', size: 160, turn: -8 },
@@ -164,7 +164,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="band band--sage">
+      <section className="band band--sage band--c">
         <Doodles
           items={[
             { icon: <DeviceMobile weight="light" />, x: '44%', y: '10%', size: 150, turn: 10 },
@@ -187,7 +187,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="band band--flip band--teal">
+      <section className="band band--teal band--a">
         <Doodles
           items={[
             { icon: <CursorClick weight="light" />, x: '8%', y: '14%', size: 150, turn: -10 },
@@ -211,7 +211,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="band band--sky">
+      <section className="band band--sky band--b">
         <Doodles
           items={[
             { icon: <Phone weight="light" />, x: '44%', y: '62%', size: 160, turn: -14 },
@@ -235,7 +235,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="band band--flip band--violet">
+      <section className="band band--violet band--c">
         <Doodles
           items={[
             { icon: <ChatCircleDots weight="light" />, x: '5%', y: '14%', size: 170, turn: -10 },
@@ -258,7 +258,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="band band--more">
+      <section className="band band--more band--a">
         <h2>And that’s not all</h2>
         <ul className="more">
           {MORE.map(item => (

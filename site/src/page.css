@@ -1,5 +1,6 @@
-/* The product page: a dark frame and a column of bands that meet on slanted
-   edges, each in its own colour with faint drawings behind it. The scenes
+/* The product page: a dark frame and a column of bands, each in its own
+   colour with faint drawings behind it. Each band rises over the one above
+   it on a soft line of hills, a different one each time. The scenes
    bring their own styles (scenes/*.css, kit/).
 
    Every band keeps to 60-30-10: about 60% is its mood colour (--bg), 30% a
@@ -16,7 +17,6 @@
   --blue: #0a7afa;
   --pencil: #ffc94d;
   --record: #ff453a;
-  --slant: 40px;
   color-scheme: dark;
 }
 
@@ -86,7 +86,7 @@ ul {
 
 .head {
   position: relative;
-  padding: 72px 60px 40px;
+  padding: 72px 60px 96px;
   color: #fff;
   text-align: center;
   background:
@@ -264,16 +264,32 @@ ul {
 /* ---- bands ---- */
 
 .band {
+  --hills: 56px;
   position: relative;
-  margin-top: calc(-1 * var(--slant));
-  padding: calc(60px + var(--slant)) 60px 80px;
+  margin-top: calc(-1 * var(--hills));
+  padding: calc(80px + var(--hills)) 60px 84px;
   color: var(--body);
   background: var(--bg);
-  clip-path: polygon(0 var(--slant), 100% 0, 100% 100%, 0 100%);
+  /* The top edge is a line of hills; the rest of the band shows whole. The
+     second layer starts a pixel early so the two never leave a hairline. */
+  -webkit-mask:
+    var(--hill-line) top / 100% var(--hills) no-repeat,
+    linear-gradient(#000 0 0) 0 calc(var(--hills) - 1px) / 100% 100% no-repeat;
+  mask:
+    var(--hill-line) top / 100% var(--hills) no-repeat,
+    linear-gradient(#000 0 0) 0 calc(var(--hills) - 1px) / 100% 100% no-repeat;
 }
 
-.band--flip {
-  clip-path: polygon(0 0, 100% var(--slant), 100% 100%, 0 100%);
+.band--a {
+  --hill-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 64' preserveAspectRatio='none'%3E%3Cpath d='M0 38C240 6 420 6 660 30S1080 62 1260 36S1410 14 1440 18V64H0Z'/%3E%3C/svg%3E");
+}
+
+.band--b {
+  --hill-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 64' preserveAspectRatio='none'%3E%3Cpath d='M0 20C200 52 430 58 640 34S1020 4 1220 22S1400 46 1440 40V64H0Z'/%3E%3C/svg%3E");
+}
+
+.band--c {
+  --hill-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 64' preserveAspectRatio='none'%3E%3Cpath d='M0 30C150 8 330 4 520 26S860 60 1080 40S1350 10 1440 28V64H0Z'/%3E%3C/svg%3E");
 }
 
 .band h2 {
@@ -572,6 +588,7 @@ ul {
 
 /* More: everything else, on the frame itself */
 .band--more {
+  --bg: #19171f;
   --body: #a5a2ad;
   --heading: #ff8f7d;
   padding-bottom: 72px;
@@ -729,14 +746,20 @@ ul {
 }
 
 @media (max-width: 700px) {
-  :root {
-    --slant: 24px;
-  }
-
   .head,
   .band {
     padding-left: 20px;
     padding-right: 20px;
+  }
+
+  .band {
+    --hills: 32px;
+    padding-top: calc(56px + var(--hills));
+    padding-bottom: 64px;
+  }
+
+  .head {
+    padding-bottom: 72px;
   }
 
   .head {
