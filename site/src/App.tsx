@@ -50,7 +50,7 @@ function Download() {
         </span>
         <em>{VERSION ? `Version ${VERSION} for Mac` : 'For Mac'}</em>
       </a>
-      <p className="download__needs">Requires macOS 26 Tahoe or later, and Claude Code or Codex for the voice.</p>
+      <p className="download__needs">Requires macOS 26 Tahoe or later. The voice uses Claude Code or Codex if you have them, otherwise Apple Intelligence.</p>
     </div>
   )
 }
