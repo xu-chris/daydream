@@ -300,6 +300,12 @@ export default function App() {
       <footer className="foot">
         <img src="icon.png" alt="" width={40} height={40} />
         <p>Daydream for macOS</p>
+        <nav className="foot__links" aria-label="Legal">
+          <a href="policies.html">Policies</a>
+        </nav>
+        <p className="foot__made">
+          Created with <span role="img" aria-label="love">💙</span> by <a href="https://chrisxu.me">Chris Xu</a>
+        </p>
       </footer>
     </div>
   )

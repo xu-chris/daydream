@@ -761,6 +761,45 @@ ul {
   color: #77747f;
 }
 
+.foot__links {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.foot a {
+  color: #a9a5b3;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.foot a:hover {
+  color: #fff;
+}
+
+.foot__links a {
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.foot__links a:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* The credit reads as a sentence, not as a label */
+.foot__made {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.foot__made a {
+  font-weight: 600;
+  color: #d6d2de;
+}
+
 /* ---- narrower screens ---- */
 
 @media (max-width: 1000px) {

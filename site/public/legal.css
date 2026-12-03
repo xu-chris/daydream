@@ -1,0 +1,112 @@
+/* The privacy policy and the imprint: plain reading pages in the product
+   page's colours, light or dark with the system. */
+
+:root {
+  --bg: #f6efe0;
+  --text: #2d2a26;
+  --muted: #7a6c5c;
+  --accent: #b04a22;
+  --rule: rgba(60, 40, 20, 0.14);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16141e;
+    --text: #e6e3ec;
+    --muted: #a19daa;
+    --accent: #ff9b7a;
+    --rule: rgba(255, 255, 255, 0.12);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--bg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 16px 72px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.back img {
+  width: 32px;
+  height: 32px;
+}
+
+.back:hover {
+  color: var(--text);
+}
+
+h1 {
+  margin: 28px 0 4px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: var(--accent);
+}
+
+h2 {
+  margin: 36px 0 6px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  margin: 26px 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+p,
+ul,
+address {
+  margin: 0 0 12px;
+}
+
+address {
+  font-style: normal;
+}
+
+ul {
+  padding-left: 22px;
+}
+
+.updated {
+  color: var(--muted);
+}
+
+a {
+  color: var(--accent);
+}
+
+footer {
+  margin-top: 48px;
+  font-size: 14px;
+  color: var(--muted);
+}
