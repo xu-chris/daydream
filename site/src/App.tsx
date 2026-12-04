@@ -1,24 +1,44 @@
 import type { ReactNode } from 'react'
 import {
   ArrowsClockwise, ChatCircleDots, ChatsCircle, ClosedCaptioning, Cursor, CursorClick, DeviceMobile,
-  DownloadSimple, FileText, FlowArrow, HandPointing, LockSimple, Microphone, Notebook, PencilSimple,
+  Ear, FileText, FlowArrow, HandPointing, LockSimple, Microphone, Notebook, PencilSimple,
   Phone, PhoneIncoming, Ruler, Screencast, Scribble, SpeakerHigh, Sparkle, SquaresFour, Terminal, Translate, Waveform,
 } from '@phosphor-icons/react'
 import Hero from './scenes/Hero'
 import CallScene from './scenes/CallScene'
 import PointScene from './scenes/PointScene'
 import PrototypeScene from './scenes/PrototypeScene'
-import { Breadboard, Sketch } from './scenes/sketch'
+import { BoardEdit, Breadboard, Sketch } from './scenes/sketch'
 import { Replay } from './Replay'
+import { Download, Foot, IslandShot, Logos, Paper, WindowShot, type Logo } from './parts'
 
-// Set by the Pages workflow from the latest release; absent while developing
-const VERSION = import.meta.env.VITE_DAYDREAM_VERSION as string | undefined
-
-const ASSISTANTS = ['Claude', 'Claude Code', 'Codex', 'Cursor']
+// Every chat app Daydream sets up, by the name it shows in its settings
+const ASSISTANTS: Logo[] = [
+  { name: 'Claude', file: 'claude' },
+  { name: 'Claude Code', file: 'claude-code' },
+  { name: 'Codex', file: 'codex' },
+  { name: 'Cursor', file: 'cursor' },
+  { name: 'VS Code', file: 'vscode' },
+  { name: 'Windsurf', file: 'windsurf' },
+  { name: 'Gemini CLI', file: 'gemini-cli' },
+  { name: 'Cline', file: 'cline' },
+  { name: 'Zed', file: 'zed' },
+  { name: 'LM Studio', file: 'lmstudio' },
+  { name: 'JetBrains AI Assistant', file: 'jetbrains' },
+  { name: 'Kiro', file: 'kiro' },
+  { name: 'GitHub Copilot CLI', file: 'copilot' },
+  { name: 'Warp', file: 'warp' },
+  { name: 'Cherry Studio', file: 'cherry' },
+  { name: 'Goose', file: 'goose' },
+  { name: 'OpenCode', file: 'opencode' },
+  { name: 'Raycast', file: 'raycast' },
+  { name: 'AnythingLLM', file: 'anythingllm' },
+]
 
 const MORE: { icon: ReactNode; tint: string; title: string; text: string }[] = [
   { icon: <Translate weight="fill" />, tint: '#0a84ff', title: 'German or English', text: 'Hold your calls in either language, whichever you pick in the settings.' },
   { icon: <SpeakerHigh weight="fill" />, tint: '#ff9f0a', title: 'In your Mac’s own voice', text: 'What your assistant writes back is read out word for word, in the voice you chose for your Mac.' },
+  { icon: <Ear weight="fill" />, tint: '#64d2ff', title: 'Sharper ears, if you like', text: 'Download Nemotron or Whisper in the settings, and they hear you in place of the recogniser built into macOS, still on your Mac.' },
   { icon: <Screencast weight="fill" />, tint: '#30b0c7', title: 'Your screen, too', text: 'Share the screen instead of the desk when what you mean is already on it.' },
   { icon: <PhoneIncoming weight="fill" />, tint: '#34c759', title: 'It can call you', text: 'When your assistant needs you, it rings you in the notch. Pick up, or don’t.' },
   { icon: <ClosedCaptioning weight="fill" />, tint: '#5e5ce6', title: 'Read along', text: 'What you say and what you hear appears below the notch, word by word.' },
@@ -36,21 +56,6 @@ function Doodles({ items }: { items: { icon: ReactNode; x: string; y: string; si
           {d.icon}
         </span>
       ))}
-    </div>
-  )
-}
-
-function Download() {
-  return (
-    <div className="download">
-      <a className="download__button" href="./Daydream.dmg" download>
-        <span className="download__label">
-          <DownloadSimple weight="bold" />
-          Download
-        </span>
-        <em>{VERSION ? `Version ${VERSION} for Mac` : 'For Mac'}</em>
-      </a>
-      <p className="download__needs">Requires macOS 26 Tahoe or later and an assistant like Claude Code, Codex or Cursor.</p>
     </div>
   )
 }
@@ -182,7 +187,10 @@ export default function App() {
               breadboard, so you can click through it while you’re still on the call.
             </p>
           </div>
-          <div className="band__scene">
+          <div className="band__scene" data-ss-fill>
+            <Paper title="Breadboard" className="paper--large tilt--paper">
+              <Breadboard step={3} declined lit="paid" />
+            </Paper>
             <Replay label="Asking for a prototype from the breadboard. One screen appears for each place, and the pointer adds a flat white, pays, and gets the order number and the time it will be ready.">
               <PrototypeScene />
             </Replay>
@@ -206,7 +214,10 @@ export default function App() {
               them, on screen as on paper.
             </p>
           </div>
-          <div className="band__scene">
+          <div className="band__scene" data-ss-fill>
+            <Paper title="Breadboard" className="paper--large tilt--paper">
+              <BoardEdit rings={3} pins moved={false} removed={false} />
+            </Paper>
             <Replay label="The pointer moves over a breadboard on screen while you say “Move this here over there, and this here can go.” Each pointing word rings the spot; then pickup time moves to the menu and the ready time is struck out.">
               <PointScene />
             </Replay>
@@ -230,7 +241,8 @@ export default function App() {
               of your work. Ask your assistant to wait for your call, and it is listening when you ring.
             </p>
           </div>
-          <div className="band__scene">
+          <div className="band__scene band__scene--peek" data-ss-fill>
+            <IslandShot className="tilt tilt--notch" src="shots/welcome-set.jpg" w={812} h={336} alt="" />
             <Replay label="Clicking Daydream in the menu bar, choosing the chat “Trip to Lisbon”, and asking for a quieter hotel by the river while the chat starts looking.">
               <CallScene />
             </Replay>
@@ -252,17 +264,22 @@ export default function App() {
             Daydream speaks MCP, so it works with any assistant that does. You call one of its chats, and that chat
             answers: it hears what you say and show, does the work, and talks back.
           </p>
-          <ul className="chips">
-            {ASSISTANTS.map(name => (
-              <li key={name}>{name}</li>
-            ))}
-            <li className="chips__more">and any other MCP client</li>
-          </ul>
+          <Logos logos={ASSISTANTS} />
+          <IslandShot
+            className="tilt tilt--assistants"
+            src="shots/welcome-assistant.jpg"
+            w={812}
+            h={544}
+            alt="Daydream’s welcome: “Who is on the other end? Connect the assistant you work with.” Claude and Codex, each with a Connect button."
+          />
         </div>
       </section>
 
       <section className="band band--more band--a">
-        <h2>And that’s not all</h2>
+        <div className="more__top">
+          <h2>And that’s not all</h2>
+          <WindowShot className="tilt tilt--more" src="shots/settings-general.jpg" w={800} h={548} alt="" />
+        </div>
         <ul className="more">
           {MORE.map(item => (
             <li key={item.title}>
@@ -297,16 +314,7 @@ export default function App() {
         <Download />
       </section>
 
-      <footer className="foot">
-        <img src="icon.png" alt="" width={40} height={40} />
-        <p>Daydream for macOS</p>
-        <nav className="foot__links" aria-label="Legal">
-          <a href="policies.html">Policies</a>
-        </nav>
-        <p className="foot__made">
-          Created with <span role="img" aria-label="love">💙</span> by <a href="https://chrisxu.me">Chris Xu</a>
-        </p>
-      </footer>
+      <Foot />
     </div>
   )
 }
