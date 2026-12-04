@@ -539,6 +539,8 @@ final class AudioPipeline {
             frame = min(Int(render.frame - outputLatency * render.rate), firstPieceEnd)
         }
         let bands = meter.levels(atFrame: frame)
+        LevelTrace.record("shown", [Double(frame), Double(meter.loudness(atFrame: frame)), render.frame]
+                          + (0..<4).map { Double(bands[$0]) })
         return bands
     }
 
@@ -562,6 +564,7 @@ final class AudioPipeline {
         for mark in marks {
             let renderThen = render.frame - (render.now - mark.host) * render.rate
             recentLeads.append(renderThen - Double(mark.frame))
+            LevelTrace.record("heard", at: mark.host, [Double(mark.frame)])
         }
         recentLeads = Array(recentLeads.suffix(8))
         renderLead = recentLeads.sorted()[recentLeads.count / 2]
@@ -639,6 +642,7 @@ final class AudioPipeline {
         leadNoted = false
         firstPieceEnd = .max
         routes.append("latency=\(Int(outputLatency * 1000))ms")
+        LevelTrace.record("reply", [outputLatency, speechFormat.sampleRate])
         var sentenceEnds: [(text: String, endFrame: Int64)] = []
         var scheduledFrames: Int64 = 0
         speechPlayer.stop()
@@ -662,6 +666,7 @@ final class AudioPipeline {
                 pending = LockedCounter()
                 meter = VoiceMeter(sampleRate: speechFormat.sampleRate)
             }
+            LevelTrace.record("sentence", [Double(sentenceEnds.count)])
 
             // Streamed as it is synthesized: the voice picked in Settings, or — for a voice apps
             // can't pick by name, such as a Siri voice — the one chosen in Spoken Content. Asking
@@ -735,6 +740,7 @@ final class AudioPipeline {
             if dry > 0 {
                 meter.appendSilence(frames: dry)
                 let milliseconds = Double(dry) * 1000 / buffer.format.sampleRate
+                LevelTrace.record("gap", [milliseconds])
                 if milliseconds >= 150 { Diagnostics.note("speech ran dry for \(Int(milliseconds)) ms while the next part was made") }
             }
         }

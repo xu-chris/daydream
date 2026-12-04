@@ -816,11 +816,13 @@ final class CallManager {
         thinking = false
         claudeCaption = said
         claudeSpeaking = true
+        LevelTrace.record("speaking", [1])
         let (stream, feed) = AsyncStream<String>.makeStream()
         for sentence in sentences { feed.yield(sentence) }
         feed.finish()
         let outcome = await audio.speak(sentences: stream, fallbackLanguage: settings.language)
         claudeSpeaking = false
+        LevelTrace.record("speaking", [0])
         guard phase == .active, callID == id else { return }
         // Which voice actually spoke — the first thing to check when it "sounds different".
         Diagnostics.note("spoke the chat's words with: \(Set(audio.lastRoutes).sorted().joined(separator: " | "))")

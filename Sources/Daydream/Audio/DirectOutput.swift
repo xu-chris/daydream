@@ -32,6 +32,7 @@ final class DirectOutput {
         engine.attach(player)
         // The mixer takes the speech to whatever rate and channels the device wants.
         engine.connect(player, to: engine.mainMixerNode, format: Self.format)
+        LevelTrace.watch(engine.mainMixerNode)
         engine.prepare()
         try engine.start()
         Diagnostics.note("direct output started (device delay \(Int(engine.outputNode.presentationLatency * 1000)) ms)")
@@ -42,6 +43,7 @@ final class DirectOutput {
 
     func stop() {
         player?.stop()
+        if LevelTrace.isOn { engine?.mainMixerNode.removeTap(onBus: 0) }
         engine?.stop()
         player = nil
         engine = nil
