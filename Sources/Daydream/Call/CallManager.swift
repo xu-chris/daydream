@@ -57,6 +57,9 @@ final class CallManager {
         /// Pointing captures of the turn being spoken right now.
         var pointings: [Pointing] = []
         var lastPointingAt = Date.distantPast
+        /// Where the cursor has been lately (host seconds): "here" is recognised about a second
+        /// after it was said, and the cursor may have moved on by then.
+        var cursor = TimedRing<CGPoint>(span: 3)
         /// How many moments the user has pointed at so far; each gets its own number, [☞n].
         var pointed = 0
         /// Changes with every turn, so a slow screenshot can't land in the next one.
@@ -170,7 +173,7 @@ final class CallManager {
     /// Why the most recent call failed to connect, if it did.
     @ObservationIgnored private var lastFailure: String?
     @ObservationIgnored private var activity: NSObjectProtocol?
-    @ObservationIgnored private var preparation: Task<(format: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation), Error>?
+    @ObservationIgnored private var preparation: Task<(format: AVAudioFormat, feed: AnalyzerFeed), Error>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var choosingTimeout: Task<Void, Never>?
     /// The previous call's audio still winding down; a new call waits for it.
@@ -547,8 +550,8 @@ final class CallManager {
         let language = settings.language
         audio.warmUpVoice(language: language)
         preparation = Task { [weak self, transcriber] in
-            try await transcriber.start(language: language) { text, isFinal in
-                self?.heard(text, isFinal: isFinal)
+            try await transcriber.start(language: language) { text, runs, isFinal in
+                self?.heard(text, runs: runs, isFinal: isFinal)
             }
         }
     }
@@ -563,7 +566,7 @@ final class CallManager {
             guard callID == id, phase == .connecting else { return }
             warmUp()
             guard let preparation else { return }
-            let (format, input) = try await preparation.value
+            let (format, feed) = try await preparation.value
             guard callID == id, phase == .connecting else { return }
             // Two voice-processing engines can't hold the device at once.
             await audioStopping?.value
@@ -573,7 +576,7 @@ final class CallManager {
             var attempt = 0
             while true {
                 do {
-                    try await audio.start(analyzerFormat: format, input: input)
+                    try await audio.start(analyzerFormat: format, input: feed)
                     break
                 } catch {
                     attempt += 1
@@ -855,8 +858,9 @@ final class CallManager {
 
     // MARK: - Hearing the user
 
-    /// The recogniser's output, in-progress and final.
-    private func heard(_ text: String, isFinal: Bool) {
+    /// The recogniser's output, in-progress and final; `runs` is the same text with when each
+    /// piece was heard.
+    private func heard(_ text: String, runs: [TimedRun], isFinal: Bool) {
         guard phase == .active else { return }
         // The voice's own words coming back through the microphone are not the user.
         if audio.isSpeaking, Deixis.isEcho(text, of: audio.spokenText) {
@@ -870,7 +874,9 @@ final class CallManager {
                 // Talking again: no longer waiting for an answer to what came before.
                 thinking = false
             case .pointingWord(let occurrence):
-                capturePointing(occurrence: occurrence)
+                // The new pointing word is the last one in this result: the text grows at its end.
+                let said = Deixis.lastPointingWord(in: runs).flatMap { audio.recordedAt(audio: $0.lowerBound) }
+                capturePointing(occurrence: occurrence, saidAt: said)
             case .requestFinalize, .turnCompleted:
                 break
             }
@@ -888,28 +894,40 @@ final class CallManager {
         }
     }
 
-    /// The user just said "here" / "da": freeze what they are showing.
-    private func capturePointing(occurrence: Int) {
+    /// The user said "here" / "da": freeze what they were showing when they said it.
+    /// - Parameter saidAt: when the word was said (host seconds); nil when the recogniser gave
+    ///   no time for it, and what is showing now is taken instead.
+    private func capturePointing(occurrence: Int, saidAt: Double?) {
         let now = Date.now
         guard now.timeIntervalSince(talk.lastPointingAt) > 0.35, talk.pointings.count < 6 else { return }
         talk.lastPointingAt = now
+        if let saidAt {
+            Diagnostics.note("pointing word recognised \(Int((HostClock.now - saidAt) * 1000)) ms after it was said")
+        } else {
+            Diagnostics.note("pointing word recognised without a time; taking what shows now")
+        }
 
-        let mouse = NSEvent.mouseLocation
+        let current = NSEvent.mouseLocation
+        let mouse = saidAt.flatMap { talk.cursor.nearest(to: $0) } ?? current
         let usingMouse = now.timeIntervalSince(lastMouseMove) < 4
         let canSeeScreen = settings.shareScreen && ScreenCapturer.hasPermission
 
         if canSeeScreen, usingMouse || !cameraRunning {
             PointerRing.show(at: mouse)
+            // A screenshot can't be taken in the past: the picture is the screen as it is now,
+            // circled where the cursor was when the word was said. A pointer that has moved
+            // on since is left out of it, so that the circle alone marks the spot.
+            let pointerStayed = hypot(current.x - mouse.x, current.y - mouse.y) < 8
             let call = callID
             let generation = talk.generation
             Task {
-                if let jpeg = await ScreenCapturer.capture(cursor: mouse, maxWidth: 1280),
+                if let jpeg = await ScreenCapturer.capture(cursor: mouse, showingCursor: pointerStayed, maxWidth: 1280),
                    call == callID, generation == talk.generation {
                     talk.pointings.append(Pointing(occurrence: occurrence, source: .screen, jpeg: jpeg))
                     captures += 1
                 }
             }
-        } else if cameraRunning, let jpeg = camera.snapshotJPEG(maxDimension: 896) {
+        } else if cameraRunning, let jpeg = camera.snapshotJPEG(at: saidAt, maxDimension: 896) {
             talk.pointings.append(Pointing(occurrence: occurrence, source: .camera, jpeg: jpeg))
             // Their eyes are on the paper, so the confirmation has to be heard.
             captures += 1
@@ -969,6 +987,7 @@ final class CallManager {
         if cameraRunning, let aspect = camera.aspectRatio, abs(aspect - cameraAspect) > 0.01 { cameraAspect = aspect }
 
         let mouse = NSEvent.mouseLocation
+        talk.cursor.append(mouse, at: HostClock.now)
         if mouse != lastMouse {
             lastMouse = mouse
             lastMouseMove = now

@@ -149,14 +149,15 @@ enum AudioGlue {
 /// Receives microphone buffers on the audio thread, meters them and feeds the transcriber.
 final class MicFeeder: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: AsyncStream<AnalyzerInput>.Continuation?
+    private var feed: AnalyzerFeed?
     private var converter: AVAudioConverter?
     private var monoFormat: AVAudioFormat?
     private var targetFormat: AVAudioFormat?
     private var currentLevel: Float = 0
     private var muted = false
     private var gateClosed = false
-    private var preroll: [AVAudioPCMBuffer] = []
+    /// Audio held back while the gate is closed, with when each piece was recorded.
+    private var preroll: [(buffer: AVAudioPCMBuffer, recordedAt: Double)] = []
     private var prerollFrames = 0
 
     var level: Float { lock.withLock { currentLevel } }
@@ -172,21 +173,25 @@ final class MicFeeder: @unchecked Sendable {
         }
     }
 
-    func configure(sampleRate: Double, target: AVAudioFormat, continuation: AsyncStream<AnalyzerInput>.Continuation) -> Bool {
+    func configure(sampleRate: Double, target: AVAudioFormat, feed: AnalyzerFeed) -> Bool {
         guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: mono, to: target) else { return false }
+        // No priming, as in Apple's sample for the recogniser: it costs the quality of the first
+        // few samples and keeps the converted audio in step with when it was recorded, so the
+        // recogniser's word times don't drift from when the words were said.
+        converter.primeMethod = .none
         lock.withLock {
             self.monoFormat = mono
             self.targetFormat = target
             self.converter = converter
-            self.continuation = continuation
+            self.feed = feed
         }
         return true
     }
 
     func reset() {
         lock.withLock {
-            continuation = nil
+            feed = nil
             converter = nil
             currentLevel = 0
             gateClosed = false
@@ -196,12 +201,16 @@ final class MicFeeder: @unchecked Sendable {
     }
 
     func install(on node: AVAudioInputNode) {
-        node.installTap(onBus: 0, bufferSize: 2048, format: nil) { [self] buffer, _ in
-            process(buffer)
+        node.installTap(onBus: 0, bufferSize: 2048, format: nil) { [self] buffer, when in
+            let recordedAt = when.isHostTimeValid
+                ? AVAudioTime.seconds(forHostTime: when.hostTime)
+                : HostClock.now - Double(buffer.frameLength) / buffer.format.sampleRate
+            process(buffer, recordedAt: recordedAt)
         }
     }
 
-    private func process(_ buffer: AVAudioPCMBuffer) {
+    /// - Parameter recordedAt: when the buffer's first sample was recorded (host seconds).
+    private func process(_ buffer: AVAudioPCMBuffer, recordedAt: Double) {
         guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
         let count = Int(buffer.frameLength)
         let samples = channels[0]
@@ -223,26 +232,26 @@ final class MicFeeder: @unchecked Sendable {
         latestRMS = perChannel
 
         // Voice processing can deliver extra channels; the first one is the processed mic signal.
-        guard let continuation, let converter, let monoFormat, let targetFormat,
+        guard let feed, let converter, let monoFormat, let targetFormat,
               let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: buffer.frameLength),
               let destination = mono.floatChannelData else { return }
         destination[0].update(from: samples, count: count)
         mono.frameLength = buffer.frameLength
         guard let converted = AudioGlue.convert(mono, using: converter, to: targetFormat) else { return }
         guard gateClosed else {
-            continuation.yield(AnalyzerInput(buffer: converted))
+            feed.yield(converted, recordedAt: recordedAt)
             return
         }
         // Gate closed: the transcriber gets silence, and the real audio is kept for a moment
         // in case it turns out the user was starting to speak.
-        preroll.append(converted)
+        preroll.append((converted, recordedAt))
         prerollFrames += Int(converted.frameLength)
         let limit = Int(targetFormat.sampleRate * 0.6)
         while prerollFrames > limit, preroll.count > 1 {
-            prerollFrames -= Int(preroll.removeFirst().frameLength)
+            prerollFrames -= Int(preroll.removeFirst().buffer.frameLength)
         }
         if let silence = Self.silence(like: converted) {
-            continuation.yield(AnalyzerInput(buffer: silence))
+            feed.yield(silence, recordedAt: recordedAt)
         }
     }
 
@@ -266,13 +275,15 @@ final class MicFeeder: @unchecked Sendable {
     }
 
     /// Resumes transcription. With `replayingRecent`, the last 0.6 s of held-back audio goes
-    /// first, so the opening syllables of someone cutting in aren't lost.
+    /// first, so the opening syllables of someone cutting in aren't lost. The recogniser hears
+    /// that audio after the silence that stood in for it, so its clock runs ahead of the real one
+    /// from here on; the feed notes when the audio was really recorded (see `AudioTimeline`).
     func openGate(replayingRecent: Bool) {
         lock.withLock {
             guard gateClosed else { return }
             gateClosed = false
-            if replayingRecent, let continuation {
-                for buffer in preroll { continuation.yield(AnalyzerInput(buffer: buffer)) }
+            if replayingRecent, let feed {
+                for held in preroll { feed.yield(held.buffer, recordedAt: held.recordedAt) }
             }
             preroll = []
             prerollFrames = 0
@@ -317,7 +328,7 @@ final class AudioPipeline {
     }
     private var playFormat = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
     private var analyzerFormat: AVAudioFormat?
-    private var analyzerInput: AsyncStream<AnalyzerInput>.Continuation?
+    private var analyzerInput: AnalyzerFeed?
     private var configurationChanges: Task<Void, Never>?
     private var speechConverter: AVAudioConverter?
     /// Language ("de"/"en") → voice identifier chosen by the user.
@@ -385,7 +396,13 @@ final class AudioPipeline {
         let format: AVAudioFormat
     }
 
-    func start(analyzerFormat: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation) async throws {
+    /// When the audio the recogniser places at `seconds` was recorded (host seconds), for the
+    /// call that is running.
+    func recordedAt(audio seconds: Double) -> Double? {
+        analyzerInput?.recordedAt(audio: seconds)
+    }
+
+    func start(analyzerFormat: AVAudioFormat, input: AnalyzerFeed) async throws {
         self.analyzerFormat = analyzerFormat
         self.analyzerInput = input
         interruptRequested = false
@@ -433,7 +450,7 @@ final class AudioPipeline {
         }
     }
 
-    private func rebuilt(from existing: Graph?, analyzerFormat: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation) async throws -> Graph {
+    private func rebuilt(from existing: Graph?, analyzerFormat: AVAudioFormat, input: AnalyzerFeed) async throws -> Graph {
         let feeder = feeder
         let target = FormatBox(format: analyzerFormat)
         return try await withCheckedThrowingContinuation { continuation in
@@ -446,7 +463,7 @@ final class AudioPipeline {
     }
 
     private nonisolated static func buildGraph(
-        existing: Graph?, feeder: MicFeeder, analyzerFormat: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation
+        existing: Graph?, feeder: MicFeeder, analyzerFormat: AVAudioFormat, input: AnalyzerFeed
     ) throws -> Graph {
         let engine = existing?.engine ?? AVAudioEngine()
         let microphone = engine.inputNode
@@ -465,7 +482,7 @@ final class AudioPipeline {
         let micFormat = microphone.outputFormat(forBus: 0)
         guard outputFormat.sampleRate > 0, micFormat.sampleRate > 0, micFormat.channelCount > 0,
               let playFormat = AVAudioFormat(standardFormatWithSampleRate: outputFormat.sampleRate, channels: 1),
-              feeder.configure(sampleRate: micFormat.sampleRate, target: analyzerFormat, continuation: input) else {
+              feeder.configure(sampleRate: micFormat.sampleRate, target: analyzerFormat, feed: input) else {
             throw CallError.noMicrophone
         }
 

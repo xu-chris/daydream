@@ -10,8 +10,11 @@ enum ScreenCapturer {
     @discardableResult
     static func requestPermission() -> Bool { CGRequestScreenCaptureAccess() }
 
-    /// - Parameter cursor: mouse position in AppKit screen coordinates (origin bottom-left).
-    static func capture(cursor: CGPoint, maxWidth: CGFloat = 1568) async -> Data? {
+    /// - Parameters:
+    ///   - cursor: the spot to circle, in AppKit screen coordinates (origin bottom-left).
+    ///   - showingCursor: whether the pointer itself is drawn; left out when it has moved away
+    ///     from `cursor`, so that only the circle marks the spot.
+    static func capture(cursor: CGPoint, showingCursor: Bool = true, maxWidth: CGFloat = 1568) async -> Data? {
         guard hasPermission,
               let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let primaryHeight = NSScreen.screens.first?.frame.height else { return nil }
@@ -28,7 +31,7 @@ enum ScreenCapturer {
         let configuration = SCStreamConfiguration()
         configuration.width = Int(display.frame.width * scale)
         configuration.height = Int(display.frame.height * scale)
-        configuration.showsCursor = true
+        configuration.showsCursor = showingCursor
 
         guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) else { return nil }
 

@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import DaydreamCore
 import Speech
 import os
 
@@ -8,14 +9,16 @@ import os
 final class LiveTranscriber {
     private var analyzer: SpeechAnalyzer?
     private var results: Task<Void, Never>?
-    private var input: AsyncStream<AnalyzerInput>.Continuation?
+    private var feed: AnalyzerFeed?
 
-    /// - Parameter onResult: called with (text, isFinal). Volatile results replace the previous
-    ///   volatile text; final results are appended to what was finalized before.
+    /// - Parameter onResult: called with (text, runs, isFinal). Volatile results replace the
+    ///   previous volatile text; final results are appended to what was finalized before. `runs`
+    ///   is the same text in the pieces the recogniser timed, each with when it was heard on the
+    ///   recogniser's clock (`AnalyzerFeed.recordedAt(audio:)` turns that into real time).
     func start(
         language: String,
-        onResult: @escaping @MainActor (String, Bool) -> Void
-    ) async throws -> (format: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation) {
+        onResult: @escaping @MainActor (_ text: String, _ runs: [TimedRun], _ isFinal: Bool) -> Void
+    ) async throws -> (format: AVAudioFormat, feed: AnalyzerFeed) {
         // Starting over must end what ran before: otherwise the old analyzer keeps running, unowned.
         await stop()
         let wanted = Locale(identifier: language == "de" ? "de-DE" : "en-US")
@@ -27,7 +30,9 @@ final class LiveTranscriber {
             locale: locale,
             transcriptionOptions: [],
             reportingOptions: [.volatileResults, .fastResults],
-            attributeOptions: []
+            // When each word was said: the text arrives about a second after the voice, and what
+            // the user pointed at is looked up at the moment they said "here", not when it shows.
+            attributeOptions: [.audioTimeRange]
         )
 
         // First use of a language downloads its model (a one-off, handled by the system).
@@ -51,11 +56,12 @@ final class LiveTranscriber {
         try? await analyzer.setContext(context)
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         try await analyzer.start(inputSequence: stream)
+        let feed = AnalyzerFeed(continuation)
 
         results = Task {
             do {
                 for try await result in transcriber.results {
-                    onResult(String(result.text.characters), result.isFinal)
+                    onResult(String(result.text.characters), Self.runs(of: result.text), result.isFinal)
                 }
             } catch {
                 Logger.daydream.error("Transcription stopped: \(error.localizedDescription, privacy: .public)")
@@ -63,8 +69,21 @@ final class LiveTranscriber {
         }
 
         self.analyzer = analyzer
-        self.input = continuation
-        return (format, continuation)
+        self.feed = feed
+        return (format, feed)
+    }
+
+    /// A result's text in the pieces the recogniser timed (usually a word each).
+    private static func runs(of text: AttributedString) -> [TimedRun] {
+        text.runs.map { run in
+            TimedRun(String(text[run.range].characters), audio: run.audioTimeRange.flatMap(seconds))
+        }
+    }
+
+    private static func seconds(_ range: CMTimeRange) -> Range<Double>? {
+        guard range.isValid, range.start.isNumeric, range.duration.isNumeric else { return nil }
+        let start = range.start.seconds
+        return start ..< start + max(0, range.duration.seconds)
     }
 
     /// Asks the model to commit everything heard so far instead of waiting for more context.
@@ -75,8 +94,8 @@ final class LiveTranscriber {
     }
 
     func stop() async {
-        input?.finish()
-        input = nil
+        feed?.finish()
+        feed = nil
         results?.cancel()
         results = nil
         await analyzer?.cancelAndFinishNow()

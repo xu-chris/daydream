@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import CoreImage
+import DaydreamCore
 
 /// Keeps the latest camera frame around so Claude can be shown exactly what was on the desk
 /// at the moment the user said "here".
@@ -10,6 +11,11 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private let lock = NSLock()
     private var latest: CVPixelBuffer?
     private let context = CIContext()
+    /// The last two seconds of frames, ten a second, scaled down to the size a pointing picture
+    /// is sent at: "here" is recognised about a second after it was said, and by then the hand
+    /// has often moved on. Copies, because the camera reuses its own buffers. Guarded by `lock`.
+    private var recent = TimedRing<CGImage>(span: 2, spacing: 0.09)
+    private static let recentSize: CGFloat = 896
 
     static func devices() -> [AVCaptureDevice] {
         AVCaptureDevice.DiscoverySession(
@@ -63,13 +69,21 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     func stop() {
         queue.async { [self] in
             if session.isRunning { session.stopRunning() }
-            lock.withLock { latest = nil }
+            lock.withLock {
+                latest = nil
+                recent.removeAll()
+            }
         }
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pixels = sampleBuffer.imageBuffer else { return }
         lock.withLock { latest = pixels }
+
+        let time = hostTime(of: sampleBuffer)
+        if lock.withLock({ recent.wants(at: time) }), let frame = scaledCopy(of: pixels) {
+            lock.withLock { recent.append(frame, at: time) }
+        }
 
         guard lock.withLock({ collector != nil }) else { return }
         let image = CIImage(cvPixelBuffer: pixels)
@@ -157,10 +171,24 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     /// Guarded by `lock`.
     private var burstCount = 0
 
+    /// The frame taken closest to `time` (host seconds) within the last two seconds, as JPEG
+    /// (those frames are kept at most 896 across); the most recent frame when there is no time
+    /// or no such frame.
+    func snapshotJPEG(at time: Double?, maxDimension: CGFloat) -> Data? {
+        guard let time, let frame = lock.withLock({ recent.nearest(to: time) }) else {
+            return snapshotJPEG(maxDimension: maxDimension)
+        }
+        return jpeg(CIImage(cgImage: frame), maxDimension: maxDimension)
+    }
+
     /// The most recent frame as JPEG, scaled so its longest side is at most `maxDimension`.
     func snapshotJPEG(maxDimension: CGFloat = 1280) -> Data? {
         guard let pixels = lock.withLock({ latest }) else { return nil }
-        var image = CIImage(cvPixelBuffer: pixels)
+        return jpeg(CIImage(cvPixelBuffer: pixels), maxDimension: maxDimension)
+    }
+
+    private func jpeg(_ image: CIImage, maxDimension: CGFloat) -> Data? {
+        var image = image
         let longest = max(image.extent.width, image.extent.height)
         if longest > maxDimension {
             let scale = maxDimension / longest
@@ -171,5 +199,27 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
             colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
             options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.8]
         )
+    }
+
+    /// When a frame was taken, in host seconds: the session stamps frames by its own clock.
+    private func hostTime(of sampleBuffer: CMSampleBuffer) -> Double {
+        let stamp = sampleBuffer.presentationTimeStamp
+        guard stamp.isNumeric else { return HostClock.now }
+        guard let clock = session.synchronizationClock else { return stamp.seconds }
+        let host = CMSyncConvertTime(stamp, from: clock, to: CMClockGetHostTimeClock())
+        return host.isNumeric ? host.seconds : HostClock.now
+    }
+
+    /// A copy of the frame at most `recentSize` across, rendered now (not when first drawn),
+    /// so it no longer depends on the camera's buffer.
+    private func scaledCopy(of pixels: CVPixelBuffer) -> CGImage? {
+        var image = CIImage(cvPixelBuffer: pixels)
+        let longest = max(image.extent.width, image.extent.height)
+        if longest > Self.recentSize {
+            let scale = Self.recentSize / longest
+            image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        }
+        return context.createCGImage(image, from: image.extent, format: .RGBA8,
+                                     colorSpace: CGColorSpace(name: CGColorSpace.sRGB), deferred: false)
     }
 }
