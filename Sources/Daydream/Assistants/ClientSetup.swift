@@ -26,7 +26,7 @@ final class ClientSetup {
 
         let id: String
         let name: String
-        let symbol: String
+        let icon: Icon
         let method: Method
         /// Any of these existing means the assistant is on this Mac (paths under the home
         /// folder start with "~/"; others are absolute).
@@ -39,53 +39,53 @@ final class ClientSetup {
     }
 
     static let clients: [Client] = [
-        Client(id: "claude-desktop", name: "Claude", symbol: "macwindow",
+        Client(id: "claude-desktop", name: "Claude", icon: .logo(.logoClaude),
                method: .program(path: "~/Library/Application Support/Claude/claude_desktop_config.json"),
                traces: ["~/Library/Application Support/Claude", "/Applications/Claude.app"]),
-        Client(id: "claude-code", name: "Claude Code", symbol: "terminal", method: .claudeCLI, traces: []),
-        Client(id: "codex", name: "Codex", symbol: "chevron.left.forwardslash.chevron.right",
+        Client(id: "claude-code", name: "Claude Code", icon: .logo(.logoClaudeCode), method: .claudeCLI, traces: []),
+        Client(id: "codex", name: "Codex", icon: .logo(.logoCodex),
                method: .toml(path: "~/.codex/config.toml"), traces: ["~/.codex"]),
-        Client(id: "cursor", name: "Cursor", symbol: "cursorarrow.rays",
+        Client(id: "cursor", name: "Cursor", icon: .logo(.logoCursor),
                method: .json(path: "~/.cursor/mcp.json", shape: .init()), traces: ["~/.cursor", "/Applications/Cursor.app"]),
-        Client(id: "vscode", name: "VS Code", symbol: "curlybraces",
+        Client(id: "vscode", name: "VS Code", icon: .logo(.logoVscode),
                method: .json(path: "~/Library/Application Support/Code/User/mcp.json", shape: .init(key: "servers", type: "http")),
                traces: ["~/Library/Application Support/Code/User", "/Applications/Visual Studio Code.app"]),
-        Client(id: "windsurf", name: "Windsurf", symbol: "wind",
+        Client(id: "windsurf", name: "Windsurf", icon: .logo(.logoWindsurf),
                method: .json(path: "~/.codeium/windsurf/mcp_config.json", shape: .init(urlField: "serverUrl")),
                traces: ["~/.codeium/windsurf", "/Applications/Windsurf.app"]),
-        Client(id: "gemini", name: "Gemini CLI", symbol: "sparkle",
+        Client(id: "gemini", name: "Gemini CLI", icon: .logo(.logoGeminiCli),
                method: .json(path: "~/.gemini/settings.json", shape: .init(urlField: "httpUrl")), traces: ["~/.gemini"]),
 
         // Set up in the assistant's own window: Daydream supplies what to paste.
-        Client(id: "cline", name: "Cline", symbol: "text.bubble",
+        Client(id: "cline", name: "Cline", icon: .logo(.logoCline),
                method: .paste(shape: .init(type: "streamableHttp"), where: "Cline → MCP Servers → Configure"), traces: ["~/.cline"]),
-        Client(id: "zed", name: "Zed", symbol: "bolt",
+        Client(id: "zed", name: "Zed", icon: .logo(.logoZed),
                method: .paste(shape: .init(key: "context_servers"), where: "Zed → settings.json"), traces: ["~/.config/zed", "/Applications/Zed.app"]),
-        Client(id: "lmstudio", name: "LM Studio", symbol: "cube",
+        Client(id: "lmstudio", name: "LM Studio", icon: .logo(.logoLmstudio),
                method: .paste(shape: .init(), where: "Program → Install → Edit mcp.json"), traces: ["~/.lmstudio", "/Applications/LM Studio.app"]),
-        Client(id: "jetbrains", name: "JetBrains AI Assistant", symbol: "hammer",
+        Client(id: "jetbrains", name: "JetBrains AI Assistant", icon: .logo(.logoJetbrains),
                method: .paste(shape: .init(), where: "Settings → Tools → AI Assistant → MCP"), traces: ["~/Library/Application Support/JetBrains"]),
-        Client(id: "kiro", name: "Kiro", symbol: "k.circle",
+        Client(id: "kiro", name: "Kiro", icon: .logo(.logoKiro),
                method: .paste(shape: .init(), where: "the MCP panel"), traces: ["~/.kiro", "/Applications/Kiro.app"]),
-        Client(id: "copilot", name: "GitHub Copilot CLI", symbol: "airplane",
+        Client(id: "copilot", name: "GitHub Copilot CLI", icon: .logo(.logoCopilot),
                method: .paste(shape: .init(type: "http"), where: "~/.copilot/mcp-config.json"), traces: ["~/.copilot"]),
-        Client(id: "warp", name: "Warp", symbol: "apple.terminal",
+        Client(id: "warp", name: "Warp", icon: .logo(.logoWarp),
                method: .paste(shape: .init(), where: "Settings → AI → MCP Servers"), traces: ["~/.warp", "/Applications/Warp.app"]),
-        Client(id: "cherry", name: "Cherry Studio", symbol: "leaf",
+        Client(id: "cherry", name: "Cherry Studio", icon: .logo(.logoCherry),
                method: .paste(shape: .init(type: "streamableHttp"), where: "Settings → MCP Servers → Import from JSON"), traces: ["/Applications/Cherry Studio.app"]),
-        Client(id: "goose", name: "Goose", symbol: "bird",
+        Client(id: "goose", name: "Goose", icon: .logo(.logoGoose),
                method: .paste(shape: nil, where: "Extensions → Add custom extension → Streamable HTTP"), traces: ["~/.config/goose", "/Applications/Goose.app"]),
-        Client(id: "opencode", name: "OpenCode", symbol: "chevron.left.slash.chevron.right",
+        Client(id: "opencode", name: "OpenCode", icon: .logo(.logoOpencode),
                method: .paste(shape: nil, where: "opencode mcp add → Remote"), traces: ["~/.config/opencode"]),
-        Client(id: "raycast", name: "Raycast", symbol: "command",
+        Client(id: "raycast", name: "Raycast", icon: .logo(.logoRaycast),
                method: .paste(shape: nil, where: "Install Server → HTTP"), traces: ["/Applications/Raycast.app"]),
-        Client(id: "msty", name: "Msty Studio", symbol: "m.circle",
+        Client(id: "msty", name: "Msty Studio", icon: .symbol("m.circle"),
                method: .paste(shape: nil, where: "Settings → Toolbox → Add Tool"), traces: ["/Applications/Msty Studio.app", "/Applications/Msty.app"]),
-        Client(id: "chatwise", name: "ChatWise", symbol: "ellipsis.bubble",
+        Client(id: "chatwise", name: "ChatWise", icon: .symbol("ellipsis.bubble"),
                method: .paste(shape: nil, where: "Settings → MCP Servers"), traces: ["/Applications/ChatWise.app"]),
-        Client(id: "boltai", name: "BoltAI", symbol: "bolt.horizontal",
+        Client(id: "boltai", name: "BoltAI", icon: .symbol("bolt.fill"),
                method: .paste(shape: nil, where: "Settings → Plugins → MCP"), traces: ["~/.boltai", "/Applications/BoltAI.app"]),
-        Client(id: "anythingllm", name: "AnythingLLM", symbol: "square.stack.3d.up",
+        Client(id: "anythingllm", name: "AnythingLLM", icon: .logo(.logoAnythingllm),
                method: .paste(shape: .init(type: "streamable"), where: "Agent Skills → MCP Servers"), traces: ["/Applications/AnythingLLM.app"]),
 
     ]
@@ -361,8 +361,7 @@ struct ClientSetupList: View {
     private func row(_ client: ClientSetup.Client) -> some View {
         let status = setup.status[client.id] ?? .notInstalled
         return HStack(alignment: .center, spacing: 12) {
-            Image(systemName: client.symbol)
-                .font(.system(size: 14, weight: .medium))
+            IconImage(icon: client.icon, size: 14, weight: .medium)
                 .foregroundStyle(.secondary)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {

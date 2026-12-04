@@ -22,7 +22,7 @@ struct ChatChooser: View {
             if !chats.isEmpty {
                 let rows = VStack(spacing: NotchModel.chooserRowSpacing) {
                     ForEach(chats) { chat in
-                        ChooserRow(symbol: "bubble.left.and.text.bubble.right.fill",
+                        ChooserRow(icon: .symbol("bubble.left.and.text.bubble.right.fill"),
                                    title: .verbatim(chat.name.isEmpty ? chat.client : chat.name),
                                    detail: chat.name.isEmpty ? "Waiting for your call" : .verbatim(chat.client)) { call.choose(chat: chat.id) }
                     }
@@ -43,12 +43,12 @@ struct ChatChooser: View {
                     .frame(height: 40, alignment: .top)
                 VStack(spacing: NotchModel.chooserRowSpacing) {
                     ForEach(model.assistantsToConnect(for: call)) { client in
-                        ChooserRow(symbol: client.symbol, title: .verbatim(client.name), detail: "On this Mac", trailing: .connect) {
+                        ChooserRow(icon: client.icon, title: .verbatim(client.name), detail: "On this Mac", trailing: .connect) {
                             call.cancelChoosing()
                             Task { await setup.act(on: client) }
                         }
                     }
-                    ChooserRow(symbol: "ellipsis.circle", title: "All assistants", detail: "Open Daydream's settings", trailing: .symbol("chevron.right"), quiet: true) {
+                    ChooserRow(icon: .symbol("ellipsis.circle"), title: "All assistants", detail: "Open Daydream's settings", trailing: .symbol("chevron.right"), quiet: true) {
                         call.cancelChoosing()
                         AppModel.shared.settingsPage = 3
                         AppModel.shared.showSettings()
@@ -66,7 +66,8 @@ struct ChatChooser: View {
 }
 
 struct ChooserRow: View {
-    var symbol: String
+    /// The chat's or the assistant's sign: a symbol, or an assistant's own logo.
+    var icon: Icon
     var title: LocalizedStringKey
     var detail: LocalizedStringKey
     /// What the row does, shown at its end: place a call, connect an assistant, or open something.
@@ -87,8 +88,7 @@ struct ChooserRow: View {
     var body: some View {
         IslandButton(RoundedRectangle(cornerRadius: NotchModel.innerRadius, style: .continuous), action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .semibold))
+                IconImage(icon: icon, size: 13, weight: .semibold)
                     .foregroundStyle(.white.opacity(quiet ? 0.7 : 1))
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {

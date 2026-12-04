@@ -90,7 +90,7 @@ struct WelcomePanel: View {
             if welcome.step == .assistant {
                 VStack(spacing: NotchModel.chooserRowSpacing) {
                     ForEach(welcome.assistants) { client in
-                        ChooserRow(symbol: client.symbol, title: .verbatim(client.name), detail: "On this Mac", trailing: .connect) {
+                        ChooserRow(icon: client.icon, title: .verbatim(client.name), detail: "On this Mac", trailing: .connect) {
                             Task { await welcome.connect(client) }
                         }
                     }
