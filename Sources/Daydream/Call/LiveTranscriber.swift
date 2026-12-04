@@ -22,6 +22,10 @@ protocol Recogniser: AnyObject {
     func finalizeNow()
 
     func stop() async
+
+    /// Seconds after the user starts to speak by which their first words have reached
+    /// `onResult`: how long a cut-in waits for words before it is taken for a noise.
+    var firstWordsWithin: TimeInterval { get }
 }
 
 /// Streaming on-device speech-to-text using Apple's SpeechAnalyzer.
@@ -31,6 +35,8 @@ final class LiveTranscriber: Recogniser {
     private var analyzer: SpeechAnalyzer?
     private var results: Task<Void, Never>?
     private var feed: RecogniserFeed?
+
+    let firstWordsWithin: TimeInterval = 1.1
 
     func start(
         language: String,

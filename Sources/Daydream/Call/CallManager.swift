@@ -1056,7 +1056,7 @@ final class CallManager {
         }
 
         // No words followed the sound: it was a door, a cup, a cough. Carry on speaking.
-        if let paused = talk.cutInPausedAt, now.timeIntervalSince(paused) > 1.1 {
+        if let paused = talk.cutInPausedAt, now.timeIntervalSince(paused) > transcriber.firstWordsWithin {
             talk.cutInPausedAt = nil
             if audio.isSpeaking, Deixis.tokens(talk.turns.currentText).isEmpty {
                 Diagnostics.note("sound was not speech; resuming")

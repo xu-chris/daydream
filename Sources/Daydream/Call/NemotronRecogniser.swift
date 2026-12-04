@@ -30,6 +30,12 @@ final class NemotronRecogniser: Recogniser {
     /// Silence each stream hears before the user: a cold stream loses its first word.
     private static let warmUp = [Float](repeating: 0, count: 8000)
 
+    /// The model decodes a chunk of lookahead + 1 steps (1.12 s) at a time, and a word that
+    /// starts just before a chunk ends comes out with the next one: two chunks and the decoding.
+    /// Apple's recogniser has them within 1.1 s; waiting only that long, every cut-in heard by
+    /// Nemotron was taken for a noise and the voice talked on over the user.
+    let firstWordsWithin = 2 * Double(lookahead + 1) * 0.08 + 0.15
+
     init(model: URL) {
         self.model = model
     }
