@@ -68,7 +68,7 @@ final class ReadyBubble {
 private struct BubbleView: View {
     static let width: CGFloat = 216
     /// The arrow stays clear of the bubble's rounded ends.
-    private var arrow: CGFloat { min(max(arrowX, 26), Self.width - 26) }
+    private var arrow: CGFloat { min(max(arrowX, 34), Self.width - 34) }
 
     /// Where along the bubble's top edge the arrow points up, from its left edge.
     let arrowX: CGFloat
@@ -78,9 +78,12 @@ private struct BubbleView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Triangle()
+            // Wider than the point it makes: the soft feet take up the first few points each side.
+            Arrow()
                 .fill(.black)
-                .frame(width: 16, height: 8)
+                .frame(width: 34, height: 11)
+                // Overlaps the bubble by a hair, so no seam shows where the two meet.
+                .padding(.bottom, -0.5)
                 .offset(x: arrow - Self.width / 2)
             Text("Daydream is ready to use")
                 .font(.system(size: 13, weight: .semibold))
@@ -105,13 +108,22 @@ private struct BubbleView: View {
     }
 }
 
-private struct Triangle: Shape {
+/// The bubble's pointer: one soft bump, with no corner anywhere. Its sides leave the bubble's
+/// top edge level and meet in a rounded tip, the way a popover's arrow does.
+private struct Arrow: Shape {
     func path(in rect: CGRect) -> Path {
+        // About three times as wide as it is high, half of it soft shoulder: the proportions of
+        // the system's popover arrow.
+        let foot = rect.width * 0.3, tip = rect.width * 0.15
         var path = Path()
-        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY), control: CGPoint(x: rect.midX + 3, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.minY), control: CGPoint(x: rect.midX - 3, y: rect.maxY))
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addCurve(to: CGPoint(x: rect.midX, y: rect.minY),
+                      control1: CGPoint(x: rect.minX + foot, y: rect.maxY),
+                      control2: CGPoint(x: rect.midX - tip, y: rect.minY))
+        path.addCurve(to: CGPoint(x: rect.maxX, y: rect.maxY),
+                      control1: CGPoint(x: rect.midX + tip, y: rect.minY),
+                      control2: CGPoint(x: rect.maxX - foot, y: rect.maxY))
+        path.closeSubpath()
         return path
     }
 }
