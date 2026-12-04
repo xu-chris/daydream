@@ -3,11 +3,12 @@ import Foundation
 /// The call's sounds, synthesized: no audio files, and the same on every Mac.
 ///
 /// They are designed as one family, the way interface sounds usually are: one key (D major
-/// pentatonic), two related instruments, and a meaning carried by direction — rising when a call
-/// opens, falling when it closes. Each note is a struck bar or bell: partials that are *not*
-/// whole multiples of the fundamental and that fade at different speeds, a tiny burst of noise
-/// at the strike, and two voices a few cents apart. Width comes from the room, not from hard
-/// panning: each ear gets its own early reflections and its own diffuse tail.
+/// pentatonic), one instrument — a marimba — and a meaning carried by direction: rising when a
+/// call opens, falling when it closes. Each note is a struck bar: partials that are *not* whole
+/// multiples of the fundamental, the upper ones gone almost at once, and a soft thump of noise
+/// where the mallet lands. One pure voice per note: two voices beating against
+/// each other is what makes a struck note sound like a bell. Width comes from the room, not from
+/// hard panning: each ear gets its own early reflections and its own diffuse tail.
 public nonisolated enum ChimeSynth {
     public enum Sound: String, Sendable, CaseIterable {
         case outgoingRing, incomingRing, connected, ended, sent, captured
@@ -19,16 +20,24 @@ public nonisolated enum ChimeSynth {
     }
 
     enum Timbre {
-        /// A soft wooden bar (marimba-like): warm, short.
-        case bar
-        /// Glass or a small bell: brighter, longer — it has to carry across a room.
-        case bell
+        /// A marimba bar struck with a soft mallet: warm and round.
+        case marimba
 
         /// (multiple of the fundamental, level, time constant in seconds)
         var partials: [(ratio: Double, level: Double, tau: Double)] {
             switch self {
-            case .bar: [(1, 1, 0.45), (3.9, 0.35, 0.14), (9.2, 0.10, 0.06)]
-            case .bell: [(1, 1, 0.52), (2.76, 0.45, 0.26), (5.40, 0.22, 0.13), (8.93, 0.10, 0.07)]
+            // A marimba bar is tuned so that its first overtone sits two octaves up and the next
+            // about three octaves and a third. Wood damps them within a few hundredths of a
+            // second; the tube under the bar carries the fundamental on — that is the "wood".
+            case .marimba: [(1, 1, 0.42), (4.0, 0.18, 0.07), (9.9, 0.04, 0.025)]
+            }
+        }
+
+        /// The strike: how long its burst of noise lasts, how loud it is, and how bright
+        /// (0…1; lower is duller). A yarn mallet barely clicks.
+        var strike: (duration: Double, level: Double, brightness: Double) {
+            switch self {
+            case .marimba: (0.006, 0.10, 0.2)
             }
         }
     }
@@ -52,35 +61,35 @@ public nonisolated enum ChimeSynth {
         var room: Double
     }
 
-    // D major pentatonic.
-    private static let d5 = 587.33, fSharp5 = 739.99, a5 = 880.0, d6 = 1174.66, b6 = 1975.53
+    // D major pentatonic, in the marimba's warm middle.
+    private static let d4 = 293.66, fSharp4 = 369.99, a4 = 440.0, d5 = 587.33, b5 = 987.77
 
     static func design(for sound: Sound) -> Design {
         switch sound {
-        // A small bell figure that rises and comes home, drifting from left to right.
+        // A small figure that rises and comes home, drifting from left to right.
         case .incomingRing:
-            Design(timbre: .bell, notes: [
-                Note(frequency: a5, start: 0, pan: -0.3), Note(frequency: d6, start: 0.16, pan: -0.1, level: 0.9),
-                Note(frequency: fSharp5, start: 0.32, pan: 0.1, level: 0.85), Note(frequency: a5, start: 0.5, pan: 0.3, level: 0.95),
-            ], peak: 0.17, room: 0.16)
+            Design(timbre: .marimba, notes: [
+                Note(frequency: a4, start: 0, pan: -0.3), Note(frequency: d5, start: 0.16, pan: -0.1, level: 0.9),
+                Note(frequency: fSharp4, start: 0.32, pan: 0.1, level: 0.85), Note(frequency: a4, start: 0.5, pan: 0.3, level: 0.95),
+            ], peak: 0.17, room: 0.10)
         // Two patient notes: "I'm trying to reach you."
         case .outgoingRing:
-            Design(timbre: .bar, notes: [Note(frequency: d5, start: 0, pan: -0.1), Note(frequency: a5, start: 0.48, pan: 0.1, level: 0.85)],
-                   peak: 0.15, room: 0.14)
+            Design(timbre: .marimba, notes: [Note(frequency: d4, start: 0, pan: -0.1), Note(frequency: a4, start: 0.48, pan: 0.1, level: 0.85)],
+                   peak: 0.15, room: 0.10)
         // Up a fifth: the line is open.
         case .connected:
-            Design(timbre: .bar, notes: [Note(frequency: d5, start: 0, pan: -0.12), Note(frequency: a5, start: 0.12, pan: 0.12)],
-                   peak: 0.14, room: 0.10)
+            Design(timbre: .marimba, notes: [Note(frequency: d4, start: 0, pan: -0.12), Note(frequency: a4, start: 0.12, pan: 0.12)],
+                   peak: 0.14, room: 0.08)
         // Down a third, softer and shorter: the line is closed.
         case .ended:
-            Design(timbre: .bar, notes: [Note(frequency: a5, start: 0, pan: 0.12, sustain: 0.7), Note(frequency: fSharp5, start: 0.1, pan: -0.12, level: 0.9, sustain: 0.7)],
-                   peak: 0.12, room: 0.10)
+            Design(timbre: .marimba, notes: [Note(frequency: a4, start: 0, pan: 0.12, sustain: 0.7), Note(frequency: fSharp4, start: 0.1, pan: -0.12, level: 0.9, sustain: 0.7)],
+                   peak: 0.12, room: 0.08)
         // One soft tap, almost dry: "got it".
         case .sent:
-            Design(timbre: .bar, notes: [Note(frequency: fSharp5, start: 0, sustain: 0.3)], peak: 0.06, room: 0.03)
+            Design(timbre: .marimba, notes: [Note(frequency: fSharp4, start: 0, sustain: 0.3)], peak: 0.06, room: 0.03)
         // A tiny high tick: "captured".
         case .captured:
-            Design(timbre: .bar, notes: [Note(frequency: b6, start: 0, sustain: 0.14)], peak: 0.04, room: 0.02)
+            Design(timbre: .marimba, notes: [Note(frequency: b5, start: 0, sustain: 0.14)], peak: 0.04, room: 0.02)
         }
     }
 
@@ -113,19 +122,17 @@ public nonisolated enum ChimeSynth {
                     // Nothing harsh: partials near the top of hearing are simply left out.
                     guard frequency < 6_500 else { continue }
                     let envelope = partial.level * exp(-t / (partial.tau * note.sustain))
-                    // Two voices three cents apart: a slow shimmer instead of a pure tone.
-                    let voice = { (time: Double) in
-                        (sin(2 * .pi * frequency * time) + 0.5 * sin(2 * .pi * frequency * 1.0017 * time)) / 1.5
-                    }
+                    let voice = { (time: Double) in sin(2 * .pi * frequency * time) }
                     valueLeft += envelope * voice(t)
                     // The upper partials reach the right ear a fraction of a millisecond later:
                     // enough to give the note width, too little to hear as an echo.
                     valueRight += envelope * voice(index == 0 ? t : max(0, t - 0.0003))
                 }
-                // The strike itself: three milliseconds of soft noise.
-                if t < 0.003 {
-                    filteredNoise += 0.35 * (noise.next() - filteredNoise)
-                    let click = filteredNoise * 0.06 * (1 - t / 0.003)
+                // The strike itself: a few milliseconds of soft noise.
+                let strike = design.timbre.strike
+                if t < strike.duration {
+                    filteredNoise += strike.brightness * (noise.next() - filteredNoise)
+                    let click = filteredNoise * strike.level * (1 - t / strike.duration)
                     valueLeft += click
                     valueRight += click
                 }
