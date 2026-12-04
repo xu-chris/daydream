@@ -4,14 +4,18 @@ import Foundation
 ///
 /// They are designed as one family, the way interface sounds usually are: one key (D major
 /// pentatonic), one instrument — a marimba — and a meaning carried by direction: rising when a
-/// call opens, falling when it closes. Each note is a struck bar: partials that are *not* whole
-/// multiples of the fundamental, the upper ones gone almost at once, and a soft thump of noise
-/// where the mallet lands. One pure voice per note: two voices beating against
+/// call opens, falling when it closes. Waiting is the one exception: no note at all, only a
+/// muffled snap with a dull body, like a fingertip on a padded desk — nothing with a pitch,
+/// nothing that could become a melody. Each marimba note is a struck bar: partials
+/// that are *not* whole multiples of the fundamental, the upper ones gone almost at once, and a
+/// soft thump of noise where the mallet lands. One pure voice per note: two voices beating against
 /// each other is what makes a struck note sound like a bell. Width comes from the room, not from
 /// hard panning: each ear gets its own early reflections and its own diffuse tail.
 public nonisolated enum ChimeSynth {
     public enum Sound: String, Sendable, CaseIterable {
         case outgoingRing, incomingRing, connected, ended, sent, captured
+        /// While the chat works: a muffled snap, in two slightly different takes used in turns.
+        case working, workingAlternate
     }
 
     public struct Stereo: Sendable {
@@ -90,11 +94,19 @@ public nonisolated enum ChimeSynth {
         // A tiny high tick: "captured".
         case .captured:
             Design(timbre: .marimba, notes: [Note(frequency: b5, start: 0, sustain: 0.14)], peak: 0.04, room: 0.02)
+        // Not a note at all: see `snap(centre:seed:sampleRate:)`.
+        case .working, .workingAlternate:
+            Design(timbre: .marimba, notes: [], peak: 0, room: 0)
         }
     }
 
     /// Both channels at `sampleRate`, samples in -1…1.
     public static func stereo(for sound: Sound, sampleRate: Double = 44_100) -> Stereo {
+        switch sound {
+        case .working: return snap(centre: 1_100, seed: 0x1F2E_3D4C, sampleRate: sampleRate)
+        case .workingAlternate: return snap(centre: 1_300, seed: 0x5A6B_7C8D, sampleRate: sampleRate)
+        default: break
+        }
         let design = design(for: sound)
         let longest = design.timbre.partials.map(\.tau).max() ?? 0.4
         let noteLength = { (note: Note) in 3.2 * longest * note.sustain + 0.03 }
@@ -160,6 +172,37 @@ public nonisolated enum ChimeSynth {
         }
         let scale = peak > 0 ? design.peak / peak : 0
         return Stereo(left: outLeft.map { Float($0 * scale) }, right: outRight.map { Float($0 * scale) })
+    }
+
+    /// A muffled snap: a few milliseconds of noise around `centre`, its top rolled off as if
+    /// through a cupped hand, over a short dull thump. Noise has no pitch, and it is over in a
+    /// tenth of a second, so it reads as "still at it" and never as a tune. A noise this short
+    /// carries little energy, so its peak is set higher than a note's would be for the same
+    /// loudness — still below the call's own sounds.
+    static func snap(centre: Double, seed: UInt32, sampleRate: Double) -> Stereo {
+        let count = Int(0.12 * sampleRate)
+        var noise = Noise(seed: seed)
+        var band = Biquad(bandPassAt: centre, q: 0.8, sampleRate: sampleRate)
+        var muffled = 0.0
+        var dry = [Double](repeating: 0, count: count)
+        for i in 0..<count {
+            let t = Double(i) / sampleRate
+            let snap = 1.5 * band.process(noise.next()) * min(1, t / 0.0008) * exp(-t / 0.02)
+            muffled += 0.35 * (snap - muffled)
+            // The body: too short to be heard as a note, just weight — and high enough for a
+            // laptop's small speakers to play at all.
+            let body = 0.35 * sin(2 * .pi * 180 * t) * min(1, t / 0.004) * exp(-t / 0.025)
+            dry[i] = muffled + body
+        }
+        // A breath of room, the same in both ears: it sits in the middle.
+        let tail = room(dry, reflections: [(0.008, 0.25), (0.015, 0.15)], combs: [0.029, 0.037], sampleRate: sampleRate)
+        var mixed = zip(dry, tail).map { $0 + 0.06 * $1 }
+        for i in 0..<count {
+            mixed[i] *= min(1, Double(count - i) / (0.01 * sampleRate))
+        }
+        let peak = mixed.map(abs).max() ?? 0
+        let scaled = mixed.map { Float($0 * (peak > 0 ? 0.12 / peak : 0)) }
+        return Stereo(left: scaled, right: scaled)
     }
 
     /// The two channels summed: what a single speaker plays.

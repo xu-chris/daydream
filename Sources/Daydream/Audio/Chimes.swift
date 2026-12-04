@@ -21,6 +21,7 @@ final class Chimes {
     private let output = Output()
     private let queue = DispatchQueue(label: "daydream.chimes")
     private var ringing: Task<Void, Never>?
+    private var thinking: Task<Void, Never>?
 
     init() {
         queue.async { [output] in
@@ -30,6 +31,7 @@ final class Chimes {
         }
     }
 
+    /// Plays a sound.
     func play(_ sound: Sound) {
         queue.async { [output] in
             guard let buffer = Self.buffer(for: sound, in: output) else { return }
@@ -41,6 +43,29 @@ final class Chimes {
                 Logger.daydream.error("Chime failed: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// While the chat works: a muffled snap when an answer hasn't come within a moment, then one
+    /// every seven seconds or so, never quite on a beat — a sign that it is still at it, not a
+    /// rhythm to count.
+    func startThinking() {
+        stopThinking()
+        thinking = Task { [weak self] in
+            // After the "got it" tap of the handover; a quick answer comes before any snap.
+            try? await Task.sleep(for: .seconds(0.8))
+            var alternate = false
+            while !Task.isCancelled {
+                self?.play(alternate ? .workingAlternate : .working)
+                alternate.toggle()
+                try? await Task.sleep(for: .seconds(Double.random(in: 6...8)))
+            }
+        }
+    }
+
+    /// No more snaps; one already sounding is over within a tenth of a second.
+    func stopThinking() {
+        thinking?.cancel()
+        thinking = nil
     }
 
     func startRinging(_ sound: Sound) {

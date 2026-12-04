@@ -61,6 +61,8 @@ final class CallManager {
         var pointed = 0
         /// Changes with every turn, so a slow screenshot can't land in the next one.
         var generation = 0
+        /// The thinking sound is repeating (see `Chimes.startThinking`).
+        var thinkingSound = false
         var endedBy = "the user"
         /// The voice fell silent for a sound that might be the user; undecided since then.
         var cutInPausedAt: Date?
@@ -651,6 +653,7 @@ final class CallManager {
         callTask?.cancel()
         callTask = nil
         chimes.stopRinging()
+        chimes.stopThinking()
         Diagnostics.note("call ended (was active: \(wasActive), by \(talk.endedBy), notice: \(notice ?? "-"))")
         // Stopping a capture session blocks for a moment, and the preview on screen waits for
         // it. Let the island fold away first, then stop — unless another call has begun.
@@ -917,6 +920,16 @@ final class CallManager {
         guard phase == .active else { return }
         let now = Date.now
         micLevel = audio.feeder.level
+
+        // A soft sound while the chat works on what it was given; it stops the moment either
+        // side speaks.
+        let chatAtWork = settings.cueSounds && (thinking || agentWorking)
+            && !claudeSpeaking && !audio.isSpeaking && !userTalking
+        if chatAtWork != talk.thinkingSound {
+            talk.thinkingSound = chatAtWork
+            if chatAtWork { chimes.startThinking() } else { chimes.stopThinking() }
+            Diagnostics.note("working sound \(chatAtWork ? "on" : "off")")
+        }
 
         // Keep the voice from hearing itself, while still letting the user cut in.
         let actions = talk.gate.tick(
