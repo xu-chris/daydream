@@ -117,8 +117,6 @@ final class CallManager {
     /// The microphone is picking up the user's voice at this moment — known well before the
     /// first word has been recognised.
     private(set) var userAudible = false { didSet { changed.notify() } }
-    /// How loud the voice is right now, 0…1.
-    private(set) var voiceLevel: Float = 0
     private(set) var notice: String?
     private(set) var startedAt: Date?
     private(set) var cameraName: String?
@@ -137,6 +135,9 @@ final class CallManager {
         let name = chats.first { $0.id == owner }?.name ?? ""
         return name.isEmpty ? peerName : name
     }
+    /// The voice's four bands right now, 0…1 each, for the level bars — read on every frame
+    /// they draw while it speaks, straight from what is playing.
+    func voiceBands() -> SIMD4<Float> { audio.outputBands() }
     /// Every chat that has listened for calls recently.
     private(set) var chats: [Chat] = []
 
@@ -916,8 +917,6 @@ final class CallManager {
         guard phase == .active else { return }
         let now = Date.now
         micLevel = audio.feeder.level
-        let level = audio.outputLevel()
-        if level != voiceLevel { voiceLevel = level }
 
         // Keep the voice from hearing itself, while still letting the user cut in.
         let actions = talk.gate.tick(

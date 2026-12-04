@@ -10,21 +10,32 @@ struct LevelBars: View {
         case thinking
         /// The agent is busy in the background; each kind of work moves differently.
         case working(CallManager.AgentActivity)
-        /// The other side is speaking: the bars follow how loud its voice is right now.
-        case speaking(Float)
+        /// The other side is speaking: the bars show its voice as it plays, low to high.
+        case speaking
     }
 
     var mode: Mode
+    /// While it speaks: the voice's four bands at this moment (see `VoiceMeter`), read on every
+    /// frame — the bars follow the sound itself, not a value handed on now and then.
+    var voice: () -> SIMD4<Float> = { .zero }
     private let weights: [CGFloat] = [0.55, 1, 0.75, 0.4]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let animated: Bool = { if case .microphone = mode { false } else { !reduceMotion } }()
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !animated)) { context in
+        let speaking = mode == .speaking
+        // The voice is real sound, like the microphone, so it moves even with Reduce Motion on.
+        let animated: Bool = switch mode {
+        case .microphone: false
+        case .speaking: true
+        default: !reduceMotion
+        }
+        TimelineView(.animation(minimumInterval: speaking ? 1 / 60 : 1 / 30, paused: !animated)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
+            let bands = speaking ? voice() : .zero
             HStack(spacing: 2.5) {
                 ForEach(weights.indices, id: \.self) { index in
-                    let height = height(of: index, at: time)
+                    // The voice's bands, the middle ones carrying the most, as a waveform display does.
+                    let height = speaking ? 3 + 12 * weights[index] * CGFloat(bands[index]) : height(of: index, at: time)
                     Capsule()
                         .fill(.white.opacity(opacity))
                         .frame(width: 3, height: height)
@@ -105,10 +116,8 @@ struct LevelBars: View {
                 // The full range, all four nearly together: a clear in-and-out.
                 return 4 + 9.5 * CGFloat(breath * breath * (3 - 2 * breath))
             }
-        case .speaking(let level):
-            // The real loudness, with a slight lean from bar to bar so they don't move as one block.
-            let lean = reduceMotion ? 1 : 0.85 + 0.15 * sin(time * 9 + Double(index) * 2.1)
-            return 3 + 12 * weights[index] * CGFloat(level) * CGFloat(lean)
+        case .speaking:
+            return 3   // drawn from `voice` in `body`
         }
     }
 }
@@ -143,11 +152,12 @@ struct CallStatus: View {
         HStack(spacing: 6) {
             StatusDot(color: call.muted ? .white.opacity(0.35) : Theme.hangUp, pulsing: call.thinking || call.agentWorking)
             timer
-            LevelBars(mode: call.claudeSpeaking ? .speaking(call.voiceLevel)
+            LevelBars(mode: call.claudeSpeaking ? .speaking
                 // The moment you make a sound the bars are yours again, whatever was running.
                 : call.userTalking || call.userAudible ? .microphone(call.muted ? 0 : call.micLevel)
                 : call.thinking ? .thinking
-                : call.agentActivity.map { .working($0) } ?? .microphone(call.muted ? 0 : call.micLevel))
+                : call.agentActivity.map { .working($0) } ?? .microphone(call.muted ? 0 : call.micLevel),
+                voice: { call.voiceBands() })
         }
         .help(call.muted ? "Muted" : activityLabel)
         .accessibilityElement(children: .ignore)

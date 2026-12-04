@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import DaydreamCore
 import NaturalLanguage
 import Speech
 import Synchronization
@@ -64,6 +65,37 @@ final class LockedCounter: Sendable {
     var value: Int { count.withLock { $0 } }
 }
 
+/// When the speech was heard: the player reports each queued piece once it has come out of the
+/// speakers, its device's delay included, on a thread of its choosing. The level bars set their
+/// clock by these reports rather than by the player's render clock, which runs ahead of the sound
+/// by however much the output holds back.
+final class PlaybackClock: Sendable {
+    struct Mark: Sendable {
+        /// The speech's own timeline (see `VoiceMeter.frames`) heard up to here …
+        var frame: Int
+        /// … at this moment (host seconds).
+        var host: Double
+    }
+
+    private let state = Mutex<(reply: Int, marks: [Mark])>((0, []))
+
+    /// A new reply: reports still coming in for an earlier one are ignored.
+    func begin(reply: Int) { state.withLock { $0 = (reply, []) } }
+
+    func heard(upTo frame: Int, at host: Double, reply: Int) {
+        state.withLock { if $0.reply == reply { $0.marks.append(Mark(frame: frame, host: host)) } }
+    }
+
+    /// The reports that came in since the last call.
+    func take() -> [Mark] {
+        state.withLock {
+            let marks = $0.marks
+            $0.marks = []
+            return marks
+        }
+    }
+}
+
 /// Closures handed to AVFoundation run on audio threads. They are created here, outside any
 /// actor, so they don't inherit main-actor isolation.
 enum AudioGlue {
@@ -104,9 +136,11 @@ enum AudioGlue {
         }
     }
 
-    static func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode, pending: LockedCounter) {
+    static func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode, pending: LockedCounter,
+                         clock: PlaybackClock, endingAt frame: Int, reply: Int) {
         pending.add(1)
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in
+            clock.heard(upTo: frame, at: AVAudioTime.seconds(forHostTime: mach_absolute_time()), reply: reply)
             pending.add(-1)
         }
     }
@@ -306,9 +340,21 @@ final class AudioPipeline {
         useSystemVoice && preferredVoices[language] == nil && SystemVoice.isOnlyReachableHere(language: language)
     }
     private var interruptRequested = false
-    /// Loudness of the speech queued for the current reply (see `noteLoudness`).
-    private var loudness: [Float] = []
-    private static let loudnessWindow = 1920
+    /// The waveform of the speech queued for the current reply, on the player's timeline.
+    private var meter = VoiceMeter(sampleRate: DirectOutput.format.sampleRate)
+    /// How far past its last render the player has already gone when a buffer is queued: one
+    /// cycle of the audio device (512 frames is macOS's usual).
+    private static let renderAhead = 512
+    private let clock = PlaybackClock()
+    private var replyNumber = 0
+    /// How far the player's render clock is ahead of what is heard, in frames — measured from the
+    /// player's reports. Kept from one reply to the next: it belongs to the output, not the reply.
+    private var renderLead: Double?
+    private var recentLeads: [Double] = []
+    private var leadNoted = false
+    /// Where the first piece of the current reply ends: until the player has reported a piece
+    /// heard, the bars go no further than that.
+    private var firstPieceEnd = Int.max
     private var synthesizerInUse = false
     /// Counts up each time the engine's graph is rebuilt (a new player replaces the old one).
     private var graphGeneration = 0
@@ -479,29 +525,55 @@ final class AudioPipeline {
         }
     }
 
-    /// How loud the voice is at this very moment, 0…1 — what is coming out of the speakers now,
-    /// not what was queued. Drives the level bars while it speaks.
-    func outputLevel() -> Float {
-        let player = speechPlayer
-        guard isSpeaking, player.isPlaying,
-              let rendered = player.lastRenderTime, let played = player.playerTime(forNodeTime: rendered) else { return 0 }
-        let index = Int(played.sampleTime) / Self.loudnessWindow
-        guard index >= 0, index < loudness.count else { return 0 }
-        return min(1, loudness[index] * 7)
+    /// The voice's four bands at this very moment, 0…1 each — what is being heard now, not what
+    /// was queued. Read by the level bars on every frame while it speaks.
+    func outputBands() -> SIMD4<Float> {
+        guard let render = renderPosition() else { return .zero }
+        absorbReports(render: render)
+        let frame: Int
+        if let renderLead {
+            frame = Int(render.frame - renderLead)
+        } else {
+            // Before anything has been reported heard: the device's stated delay, and no further
+            // than the first piece.
+            frame = min(Int(render.frame - outputLatency * render.rate), firstPieceEnd)
+        }
+        let bands = meter.levels(atFrame: frame)
+        return bands
     }
 
-    /// Records the loudness of speech as it is queued, one value per 40 ms, in playback order.
-    private func noteLoudness(of buffer: AVAudioPCMBuffer) {
-        guard let samples = buffer.floatChannelData?[0] else { return }
-        let count = Int(buffer.frameLength)
-        var start = 0
-        while start < count {
-            let end = min(count, start + Self.loudnessWindow)
-            var sum: Float = 0
-            for i in start..<end { sum += samples[i] * samples[i] }
-            loudness.append((sum / Float(max(1, end - start))).squareRoot())
-            start = end
+    /// Where the player's render clock is at this instant, on the speech's own timeline: the
+    /// frame of its last render, moved on by the time since.
+    private func renderPosition() -> (frame: Double, rate: Double, now: Double)? {
+        let player = speechPlayer
+        guard isSpeaking, player.isPlaying, let rendered = player.lastRenderTime, rendered.isHostTimeValid,
+              let played = player.playerTime(forNodeTime: rendered) else { return nil }
+        let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
+        let sinceRender = min(0.05, max(-0.05, now - AVAudioTime.seconds(forHostTime: rendered.hostTime)))
+        return (Double(played.sampleTime) + sinceRender * played.sampleRate, played.sampleRate, now)
+    }
+
+    /// Turns the player's reports into the render clock's lead over the sound. Each report is a
+    /// few milliseconds either side of the moment it describes; the middle of the recent ones
+    /// is steady.
+    private func absorbReports(render: (frame: Double, rate: Double, now: Double)) {
+        let marks = clock.take()
+        guard !marks.isEmpty else { return }
+        for mark in marks {
+            let renderThen = render.frame - (render.now - mark.host) * render.rate
+            recentLeads.append(renderThen - Double(mark.frame))
         }
+        recentLeads = Array(recentLeads.suffix(8))
+        renderLead = recentLeads.sorted()[recentLeads.count / 2]
+        if !leadNoted, let renderLead {
+            leadNoted = true
+            Diagnostics.note("speech is heard \(Int(renderLead / render.rate * 1000)) ms after the player renders it (the device states \(Int(outputLatency * 1000)) ms)")
+        }
+    }
+
+    /// The output device's own delay for the player speech is on.
+    private var outputLatency: TimeInterval {
+        speakingDirectly ? direct.latency : engine?.outputNode.presentationLatency ?? 0
     }
 
     /// Falls silent at once but keeps what is queued — for a sound that may or may not be the
@@ -560,7 +632,13 @@ final class AudioPipeline {
         defer { lastRoutes = routes }
         var pending = LockedCounter()
         var generation = graphGeneration
-        loudness = []
+        meter = VoiceMeter(sampleRate: speechFormat.sampleRate)
+        replyNumber += 1
+        clock.begin(reply: replyNumber)
+        recentLeads = []
+        leadNoted = false
+        firstPieceEnd = .max
+        routes.append("latency=\(Int(outputLatency * 1000))ms")
         var sentenceEnds: [(text: String, endFrame: Int64)] = []
         var scheduledFrames: Int64 = 0
         speechPlayer.stop()
@@ -582,7 +660,7 @@ final class AudioPipeline {
                 // The player was replaced: what was queued on the old one will never report back.
                 generation = graphGeneration
                 pending = LockedCounter()
-                loudness = []
+                meter = VoiceMeter(sampleRate: speechFormat.sampleRate)
             }
 
             // Streamed as it is synthesized: the voice picked in Settings, or — for a voice apps
@@ -649,8 +727,22 @@ final class AudioPipeline {
     /// Queues one piece of speech on the player and makes sure it is playing.
     private func enqueue(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode, pending: LockedCounter,
                          scheduledFrames: inout Int64, startedAt: inout Date?) {
-        noteLoudness(of: buffer)
-        AudioGlue.schedule(buffer, on: player, pending: pending)
+        // Playback that ran dry while this part was being made has moved on in silence. The
+        // meter's timeline follows the player's, so the bars stay with the voice after the gap.
+        if player.isPlaying, let rendered = player.lastRenderTime,
+           let played = player.playerTime(forNodeTime: rendered) {
+            let dry = Int(played.sampleTime) + Self.renderAhead - meter.frames
+            if dry > 0 {
+                meter.appendSilence(frames: dry)
+                let milliseconds = Double(dry) * 1000 / buffer.format.sampleRate
+                if milliseconds >= 150 { Diagnostics.note("speech ran dry for \(Int(milliseconds)) ms while the next part was made") }
+            }
+        }
+        if let samples = buffer.floatChannelData?[0] {
+            meter.append(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
+        }
+        if firstPieceEnd == .max { firstPieceEnd = meter.frames }
+        AudioGlue.schedule(buffer, on: player, pending: pending, clock: clock, endingAt: meter.frames, reply: replyNumber)
         scheduledFrames += Int64(buffer.frameLength)
         // A player started while its engine is stopped (a device change in progress) raises an
         // exception that can't be caught; the buffer stays queued and plays once the engine is back.
