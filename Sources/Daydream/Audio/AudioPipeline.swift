@@ -27,6 +27,36 @@ struct PCMBox: @unchecked Sendable {
     let buffer: AVAudioPCMBuffer
 }
 
+/// Ends the stream of a sentence being synthesized when the synthesizer says that sentence is
+/// done — the only reliable sign, since empty buffers also come in the middle.
+final class SpeechEnd: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+    // Both guarded by `lock`: the synthesizer reports on a thread of its choosing.
+    private let lock = NSLock()
+    private var utterance: AVSpeechUtterance?
+    private var continuation: AsyncStream<PCMBox>.Continuation?
+
+    /// The stream to finish once `utterance` is done.
+    func expect(_ utterance: AVSpeechUtterance, finishing continuation: AsyncStream<PCMBox>.Continuation) {
+        lock.withLock {
+            self.utterance = utterance
+            self.continuation = continuation
+        }
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { ended(utterance) }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { ended(utterance) }
+
+    private func ended(_ utterance: AVSpeechUtterance) {
+        // Only the sentence being waited for: the warm-up or a voice sample ending says nothing about it.
+        let finished = lock.withLock { () -> AsyncStream<PCMBox>.Continuation? in
+            guard utterance === self.utterance else { return nil }
+            defer { self.utterance = nil; self.continuation = nil }
+            return self.continuation
+        }
+        finished?.finish()
+    }
+}
+
 /// A count that audio callbacks and the main actor both touch.
 final class LockedCounter: Sendable {
     private let count = Mutex(0)
@@ -60,13 +90,16 @@ enum AudioGlue {
         return output
     }
 
+    /// Synthesizes one utterance into the stream, buffer by buffer as it is made; `end` finishes
+    /// the stream when the synthesizer reports the utterance done.
     static func synthesize(_ utterance: AVSpeechUtterance, with synthesizer: AVSpeechSynthesizer,
-                           into continuation: AsyncStream<PCMBox>.Continuation) {
+                           ending end: SpeechEnd, into continuation: AsyncStream<PCMBox>.Continuation) {
+        end.expect(utterance, finishing: continuation)
         synthesizer.write(utterance) { buffer in
+            // An empty buffer is not the end: the system voice sends them between the chunks of
+            // a long sentence too.
             if let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 {
                 continuation.yield(PCMBox(buffer: pcm))
-            } else {
-                continuation.finish()
             }
         }
     }
@@ -223,6 +256,31 @@ final class AudioPipeline {
     private var engine: AVAudioEngine?
     private var player = AVAudioPlayerNode()
     private let synthesizer = AVSpeechSynthesizer()
+    private let speechEnd = SpeechEnd()
+
+    init() {
+        synthesizer.delegate = speechEnd
+    }
+
+    /// The first sentence a process synthesizes takes about a second longer than the rest. Done
+    /// while the phone rings, with nothing played, so that the first reply starts at once.
+    func warmUpVoice(language: String) {
+        guard !isSpeaking else { return }
+        // The speakers' engine too: started before the call, so that the first words don't
+        // land on an output that is still finding its feet.
+        if UserDefaults.standard.bool(forKey: "tune.directSpeech") {
+            do { try direct.start() } catch {
+                Diagnostics.note("direct speech could not start early: \(error.localizedDescription)")
+            }
+        }
+        let utterance = AVSpeechUtterance(string: language == "de" ? "Hallo." : "Hello.")
+        if usesSystemVoice(for: language) {
+            utterance.prefersAssistiveTechnologySettings = true
+        } else {
+            utterance.voice = voice(for: language)
+        }
+        synthesizer.write(utterance) { _ in }
+    }
     private var playFormat = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
     private var analyzerFormat: AVAudioFormat?
     private var analyzerInput: AsyncStream<AnalyzerInput>.Continuation?
@@ -233,10 +291,16 @@ final class AudioPipeline {
     /// Speak with the voice chosen in System Settings when apps can't select it directly (Siri voices).
     var useSystemVoice = true
     private let systemVoice = SystemVoice()
-    /// Speech spoken straight to the speakers instead of through the call's engine (see
-    /// `LiveSpeech`). Being tried out: `defaults write app.daydream.mac tune.directSpeech -bool YES`.
-    private let live = LiveSpeech()
+    /// Speech played on an engine of its own instead of the call's (see `DirectOutput`).
+    /// Being tried out: `defaults write app.daydream.mac tune.directSpeech -bool YES`.
+    private let direct = DirectOutput()
+    /// The current reply is on `direct`, not on the call's own player.
     private var speakingDirectly = false
+
+    /// The player the current reply is on.
+    private var speechPlayer: AVAudioPlayerNode { speakingDirectly ? direct.player ?? player : player }
+    /// The format speech is converted to for that player.
+    private var speechFormat: AVAudioFormat { speakingDirectly ? DirectOutput.format : playFormat }
 
     func usesSystemVoice(for language: String) -> Bool {
         useSystemVoice && preferredVoices[language] == nil && SystemVoice.isOnlyReachableHere(language: language)
@@ -394,6 +458,7 @@ final class AudioPipeline {
             synthesizerInUse = false
         }
         systemVoice.cancel()
+        direct.stop()
         feeder.reset()
         guard let engine else { return Task {} }
         self.engine = nil
@@ -417,11 +482,7 @@ final class AudioPipeline {
     /// How loud the voice is at this very moment, 0…1 — what is coming out of the speakers now,
     /// not what was queued. Drives the level bars while it speaks.
     func outputLevel() -> Float {
-        if speakingDirectly {
-            // Spoken outside the engine there is nothing to measure: the bars sway, as a sign of speech.
-            guard isSpeaking, !live.isPaused else { return 0 }
-            return 0.5 + 0.3 * Float(sin(Date.now.timeIntervalSinceReferenceDate * 9))
-        }
+        let player = speechPlayer
         guard isSpeaking, player.isPlaying,
               let rendered = player.lastRenderTime, let played = player.playerTime(forNodeTime: rendered) else { return 0 }
         let index = Int(played.sampleTime) / Self.loudnessWindow
@@ -447,19 +508,19 @@ final class AudioPipeline {
     /// user cutting in. `resumePlayback` carries on from the same spot.
     func pausePlayback() {
         guard isSpeaking else { return }
-        if speakingDirectly { live.pause() } else { player.pause() }
+        speechPlayer.pause()
     }
 
     func resumePlayback() {
         guard isSpeaking, !interruptRequested else { return }
-        if speakingDirectly { live.resume() } else if engine?.isRunning == true { player.play() }
+        let player = speechPlayer
+        if player.engine?.isRunning == true { player.play() }
     }
 
     /// Stops Claude mid-sentence (the user started talking, or the call ended).
     func interrupt() {
         guard isSpeaking else { return }
         interruptRequested = true
-        if speakingDirectly { live.stop() }
     }
 
     func speak(_ text: String, fallbackLanguage: String) async -> SpeakOutcome {
@@ -473,29 +534,36 @@ final class AudioPipeline {
     /// Each sentence is rendered while the previous one plays, so there are no gaps.
     func speak(sentences: AsyncStream<String>, fallbackLanguage: String) async -> SpeakOutcome {
         guard engine != nil else { return .finished }
-        if UserDefaults.standard.bool(forKey: "tune.directSpeech") {
-            return await speakDirectly(sentences: sentences, fallbackLanguage: fallbackLanguage)
-        }
         interruptRequested = false
         playbackStartedAt = nil
         spokenText = ""
+        speakingDirectly = false
+        if UserDefaults.standard.bool(forKey: "tune.directSpeech") {
+            do {
+                try direct.start()
+                speakingDirectly = true
+            } catch {
+                Diagnostics.note("direct speech unavailable, speaking through the call: \(error.localizedDescription)")
+            }
+        }
         defer {
             if isSpeaking { speechEndedAt = .now }
             isSpeaking = false
+            speakingDirectly = false
         }
 
         // Decided by the first sentence, then kept: one voice per reply.
         var language = fallbackLanguage
         var systemRoute = false
         var voice: AVSpeechSynthesisVoice?
-        var routes: [String] = []
+        var routes: [String] = speakingDirectly ? ["direct"] : []
         defer { lastRoutes = routes }
         var pending = LockedCounter()
         var generation = graphGeneration
         loudness = []
         var sentenceEnds: [(text: String, endFrame: Int64)] = []
         var scheduledFrames: Int64 = 0
-        player.stop()
+        speechPlayer.stop()
 
         for await sentence in sentences {
             if interruptRequested { break }
@@ -509,52 +577,39 @@ final class AudioPipeline {
             }
             spokenText += (spokenText.isEmpty ? "" : " ") + sentence
             await waitForSteadyGraph()
-            if generation != graphGeneration {
+            // Only the call's own player is replaced with the graph; the direct one plays on.
+            if !speakingDirectly, generation != graphGeneration {
                 // The player was replaced: what was queued on the old one will never report back.
                 generation = graphGeneration
                 pending = LockedCounter()
                 loudness = []
             }
 
-            // The Mac's own system voice (e.g. a Siri voice), unless a specific voice was picked.
-            if systemRoute {
-                var raw = await systemVoice.render(sentence)
-                if raw == nil, !interruptRequested { raw = await systemVoice.render(sentence) }
-                // Converted once: the converter keeps state between calls, so converting the same
-                // buffer twice (once just to see whether it works) would start the second pass
-                // from the first one's leftovers.
-                let converted = raw.flatMap(convertSpeech)
-                if raw == nil {
-                    routes.append("fallback (system voice: \(systemVoice.lastFailure))")
-                } else if converted == nil, let raw {
-                    routes.append("fallback (convert failed, \(raw.format.sampleRate) Hz, \(raw.frameLength) frames)")
-                }
-                if let buffer = converted, !interruptRequested {
-                    routes.append("system")
-                    enqueue(buffer, on: player, pending: pending, scheduledFrames: &scheduledFrames, startedAt: &playbackStartedAt)
-                    sentenceEnds.append((sentence, scheduledFrames))
-                    continue
-                }
-                if interruptRequested { break }
-            }
-
-            // Otherwise: an installed voice, streamed as it is synthesized.
+            // Streamed as it is synthesized: the voice picked in Settings, or — for a voice apps
+            // can't pick by name, such as a Siri voice — the one chosen in Spoken Content. Asking
+            // for the user's assistive-technology voice is what has macOS synthesize a Siri voice
+            // into the app, sample by sample: no file in between, first sound after about 0.1 s.
             let utterance = AVSpeechUtterance(string: sentence)
-            utterance.voice = voice
+            if systemRoute {
+                utterance.prefersAssistiveTechnologySettings = true
+                if routes.last != "system" { routes.append("system") }
+            } else {
+                utterance.voice = voice
+            }
             utterance.postUtteranceDelay = 0
 
             let (stream, continuation) = AsyncStream<PCMBox>.makeStream()
             synthesizerInUse = true
-            AudioGlue.synthesize(utterance, with: synthesizer, into: continuation)
-            // Some voices never send the empty end-of-speech buffer; don't wait forever.
+            AudioGlue.synthesize(utterance, with: synthesizer, ending: speechEnd, into: continuation)
+            // A sentence the synthesizer never reports finished must not hold up the reply.
             let watchdog = Task {
                 try? await Task.sleep(for: .seconds(12))
                 continuation.finish()
             }
             for await box in stream {
                 if interruptRequested { break }
-                guard let buffer = convertSpeech(box.buffer) else { continue }
-                enqueue(buffer, on: player, pending: pending, scheduledFrames: &scheduledFrames, startedAt: &playbackStartedAt)
+                guard let buffer = convertSpeech(box.buffer, to: speechFormat) else { continue }
+                enqueue(buffer, on: speechPlayer, pending: pending, scheduledFrames: &scheduledFrames, startedAt: &playbackStartedAt)
             }
             watchdog.cancel()
             sentenceEnds.append((sentence, scheduledFrames))
@@ -562,16 +617,16 @@ final class AudioPipeline {
 
         // Wait for the last buffer to be played — but not forever: if the engine has stalled,
         // a reply that never "finishes" would leave the call deaf.
-        let expected = Double(scheduledFrames) / playFormat.sampleRate
+        let expected = Double(scheduledFrames) / speechFormat.sampleRate
         let deadline = Date.now.addingTimeInterval(expected + 4)
         while pending.value > 0, !interruptRequested {
-            if generation != graphGeneration {
+            if !speakingDirectly, generation != graphGeneration {
                 Diagnostics.note("graph was rebuilt while speaking; the rest of that sentence is lost")
                 break
             }
             if Date.now > deadline {
                 Diagnostics.note("playback stalled: \(pending.value) buffers never finished after \(Int(expected)) s of audio")
-                player.stop()
+                speechPlayer.stop()
                 break
             }
             try? await Task.sleep(for: .milliseconds(30))
@@ -579,6 +634,7 @@ final class AudioPipeline {
 
         guard interruptRequested else { return .finished }
 
+        let player = speechPlayer
         var playedFrames: Int64 = 0
         if let renderTime = player.lastRenderTime, let playerTime = player.playerTime(forNodeTime: renderTime) {
             playedFrames = playerTime.sampleTime
@@ -586,44 +642,6 @@ final class AudioPipeline {
         if synthesizerInUse { synthesizer.stopSpeaking(at: .immediate) }
         player.stop()
         return .interrupted(spoken: Self.audiblePart(of: sentenceEnds, playedFrames: playedFrames))
-    }
-
-    /// The same job as `speak(sentences:)`, spoken straight to the speakers: one sentence after
-    /// the other as they arrive, with nothing rendered ahead.
-    private func speakDirectly(sentences: AsyncStream<String>, fallbackLanguage: String) async -> SpeakOutcome {
-        interruptRequested = false
-        playbackStartedAt = nil
-        spokenText = ""
-        speakingDirectly = true
-        defer {
-            if isSpeaking { speechEndedAt = .now }
-            isSpeaking = false
-            speakingDirectly = false
-        }
-        var systemRoute = false
-        var voice: AVSpeechSynthesisVoice?
-        var said: [String] = []
-        for await sentence in sentences {
-            if interruptRequested { break }
-            if !isSpeaking {
-                isSpeaking = true
-                playbackStartedAt = .now
-                let language = Self.language(of: sentence, fallback: fallbackLanguage)
-                systemRoute = usesSystemVoice(for: language) || usesSystemVoice(for: fallbackLanguage)
-                voice = self.voice(for: language)
-                lastRoutes = ["lang=\(language) systemRoute=\(systemRoute)", "direct"]
-            }
-            spokenText += (spokenText.isEmpty ? "" : " ") + sentence
-            if systemRoute {
-                await live.speakWithSystemVoice(sentence)
-            } else {
-                await live.speak(sentence, voice: voice)
-            }
-            if interruptRequested { break }
-            said.append(sentence)
-        }
-        // Cut off mid-sentence, that sentence counts as not heard: there is no telling how much of it was.
-        return interruptRequested ? .interrupted(spoken: said.joined(separator: " ")) : .finished
     }
 
     // MARK: - Helpers
@@ -636,17 +654,17 @@ final class AudioPipeline {
         scheduledFrames += Int64(buffer.frameLength)
         // A player started while its engine is stopped (a device change in progress) raises an
         // exception that can't be caught; the buffer stays queued and plays once the engine is back.
-        guard !player.isPlaying, engine?.isRunning == true else { return }
+        guard !player.isPlaying, player.engine?.isRunning == true else { return }
         player.play()
         if startedAt == nil { startedAt = .now }
     }
 
-    private func convertSpeech(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
-        if speechConverter?.inputFormat != buffer.format {
-            speechConverter = AVAudioConverter(from: buffer.format, to: playFormat)
+    private func convertSpeech(_ buffer: AVAudioPCMBuffer, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        if speechConverter?.inputFormat != buffer.format || speechConverter?.outputFormat != format {
+            speechConverter = AVAudioConverter(from: buffer.format, to: format)
         }
         guard let speechConverter else { return nil }
-        return AudioGlue.convert(buffer, using: speechConverter, to: playFormat)
+        return AudioGlue.convert(buffer, using: speechConverter, to: format)
     }
 
     private static func sentences(in text: String) -> [String] {

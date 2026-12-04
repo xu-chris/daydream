@@ -542,6 +542,7 @@ final class CallManager {
     private func warmUp() {
         guard preparation == nil else { return }
         let language = settings.language
+        audio.warmUpVoice(language: language)
         preparation = Task { [weak self, transcriber] in
             try await transcriber.start(language: language) { text, isFinal in
                 self?.heard(text, isFinal: isFinal)
