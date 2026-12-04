@@ -79,25 +79,40 @@ final class StatusItemController: NSObject {
 enum SettingsWindow {
     private(set) static var window: NSWindow?
 
+    /// Opens the window in the middle of the screen; one that is already open only comes to the
+    /// front, where the user left it.
     static func show(app: AppModel) {
-        if window == nil {
-            let controller = NSHostingController(rootView: SettingsView(app: app))
-            let window = NSWindow(contentViewController: controller)
-            // No toolbar: each pane names itself at its top, and the content runs up under a title
-            // bar that draws nothing but the window's buttons, over the sidebar.
-            window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-            window.titlebarAppearsTransparent = true
-            // The window's own title is kept for Mission Control and VoiceOver; shown, it would
-            // only repeat the pane's.
-            window.titleVisibility = .hidden
-            window.titlebarSeparatorStyle = .none
-            window.title = String(localized: "Daydream Settings")
-            window.identifier = NSUserInterfaceItemIdentifier("DaydreamSettings")
-            window.isReleasedWhenClosed = false
+        let window = self.window ?? make(app: app)
+        self.window = window
+        if window.isMiniaturized {
+            window.deminiaturize(nil)
+        } else if !window.isVisible {
             window.center()
-            self.window = window
         }
         NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
+        // Opened from the island or the menu bar, Daydream may not be the active app, and macOS
+        // may decline to make it one; the window comes to the front all the same.
+        window.orderFrontRegardless()
+    }
+
+    private static func make(app: AppModel) -> NSWindow {
+        let controller = NSHostingController(rootView: SettingsView(app: app))
+        let window = NSWindow(contentViewController: controller)
+        // No toolbar: each pane names itself at its top, and the content runs up under a title
+        // bar that draws nothing but the window's buttons, over the sidebar.
+        window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        // The window's own title is kept for Mission Control and VoiceOver; shown, it would
+        // only repeat the pane's.
+        window.titleVisibility = .hidden
+        window.titlebarSeparatorStyle = .none
+        window.title = String(localized: "Daydream Settings")
+        window.identifier = NSUserInterfaceItemIdentifier("DaydreamSettings")
+        window.isReleasedWhenClosed = false
+        // SwiftUI sizes the window only once it draws; centred before that, the window's left
+        // edge would land in the middle of the screen.
+        window.setContentSize(controller.view.fittingSize)
+        return window
     }
 }
