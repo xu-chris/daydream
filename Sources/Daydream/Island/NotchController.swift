@@ -92,9 +92,33 @@ final class NotchModel {
         case .active: expanded
         case .idle: call.notice != nil
         case .choosing: true
-        case .ringing(let reason): !reason.isEmpty
+        case .ringing: true
         case .dialing, .connecting: false
         }
+    }
+
+    static let ringWidth: CGFloat = 380
+    /// A question's words and answers sit a little further in than the island's inset.
+    static let questionPadding: CGFloat = 4
+    static let ringNoteSpacing: CGFloat = 4
+    static let ringNoteLines = 2
+
+    /// Who is calling, why (up to two lines), and the two answers as tiles.
+    func ringHeight(reason: String) -> CGFloat {
+        let width = Self.ringWidth - 2 * (NotchShape.shoulder + Self.inset + Self.questionPadding)
+        let note = reason.isEmpty ? 0 : Self.ringNoteSpacing + Self.noteHeight(reason, width: width, lines: Self.ringNoteLines)
+        return 6 + IslandTitle.height(.regular) + note + 12 + Self.tileHeight + Self.inset
+    }
+
+    /// The height `IslandNote` takes for these words at this width, up to so many lines.
+    static func noteHeight(_ text: String, width: CGFloat, lines: Int) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: 12.5)
+        let line = ceil(font.ascender - font.descender + font.leading)
+        let bounds = (text as NSString).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font])
+        let needed = max(1, Int((ceil(bounds.height) / line).rounded()))
+        return CGFloat(min(lines, needed)) * line
     }
 
     static let tileHeight: CGFloat = 44
@@ -159,7 +183,7 @@ final class NotchModel {
         case .choosing:
             return CGSize(width: Self.chooserWidth, height: strip + chooserHeight(for: call))
         case .ringing(let reason):
-            return CGSize(width: notchSize.width + 340, height: strip + (reason.isEmpty ? 0 : 44))
+            return CGSize(width: Self.ringWidth, height: strip + ringHeight(reason: reason))
         case .dialing, .connecting:
             return CGSize(width: callWidth(for: call, expanded: false), height: strip)
         }

@@ -129,7 +129,7 @@ struct NotchView: View {
         case .active:
             CallStatus(call: call)
         case .ringing:
-            earLabel(symbol: "phone.fill", color: Theme.accept, text: "\(call.callerName) is calling")
+            EarSymbol(symbol: "phone.fill", color: Theme.accept, pulsing: true, label: "\(call.callerName) is calling")
         case .dialing:
             EarSymbol(symbol: "phone.arrow.up.right.fill", color: Theme.accept, pulsing: true, label: "Calling \(call.peerName)…")
         case .connecting:
@@ -184,26 +184,14 @@ struct NotchView: View {
                 Color.clear
             }
         case .ringing:
-            HStack(spacing: 6) {
-                PillButton(title: "Decline", fill: .white.opacity(0.18)) { call.decline() }
-                PillButton(title: "Accept", fill: Theme.accept) { call.accept() }
-            }
+            // The answers sit under the question, in the panel.
+            EmptyView()
         case .dialing, .connecting:
             StripButton(symbol: "phone.down.fill", color: .white, fill: Theme.hangUp, wide: true, help: "Cancel call") { call.hangUp() }
         case .choosing:
             StripButton(symbol: "xmark", color: .white, help: "Don't call") { call.cancelChoosing() }
         case .idle:
             EmptyView()
-        }
-    }
-
-    private func earLabel(symbol: String, color: Color, text: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(color)
-                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
-            Text(text).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
         }
     }
 
@@ -224,12 +212,21 @@ struct NotchView: View {
     private var phasePanel: some View {
         switch call.phase {
         case .ringing(let reason):
-            Text(reason)
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.7))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // One situation and its two answers, like a sheet: who is calling and why, then
+            // Decline and Accept as large as the call's own tiles, sharing the whole width.
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: NotchModel.ringNoteSpacing) {
+                    IslandTitle(text: "\(call.callerName) is calling")
+                    if !reason.isEmpty {
+                        IslandNote(text: reason).lineLimit(NotchModel.ringNoteLines)
+                    }
+                }
+                .padding(.horizontal, NotchModel.questionPadding)
+                HStack(spacing: 8) {
+                    TileButton(symbol: "phone.down.fill", label: "Decline", tint: Theme.hangUp, showsLabel: true) { call.decline() }
+                    TileButton(symbol: "phone.fill", label: "Accept", tint: Theme.accept, showsLabel: true) { call.accept() }
+                }
+            }
         case .active:
             callWindow
         case .choosing:

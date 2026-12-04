@@ -135,25 +135,32 @@ struct TileButton: View {
     var label: String
     /// Lighter grey when the feature is on, darker when off.
     var on = true
-    /// A fixed colour for the one destructive control.
+    /// A fixed colour for the controls that end or take a call: red to leave or decline, green to accept.
     var tint: Color?
+    /// The label written beside the symbol, for answers that need their words ("Decline", "Accept").
+    var showsLabel = false
     var action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         IslandButton(RoundedRectangle(cornerRadius: NotchModel.innerRadius, style: .continuous), help: label, action: action) {
-            Image(systemName: symbol)
-                .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace.magic(fallback: .downUp.wholeSymbol)))
-                // The same small nod for every tile, so each toggle visibly registers.
-                .symbolEffect(.bounce.down.wholeSymbol, options: .speed(1.5), value: reduceMotion ? false : on)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(tint != nil || on ? 1 : 0.55))
-                .frame(maxWidth: .infinity)
-                .frame(height: NotchModel.tileHeight)
-                .background(tint ?? Color.white.opacity(on ? 0.2 : 0.09), in: RoundedRectangle(cornerRadius: NotchModel.innerRadius, style: .continuous))
-                // Muted or not must read as a change of state, not a flicker.
-                .animation(.easeOut(duration: 0.15), value: on)
-                .animation(.spring(response: 0.3, dampingFraction: 1), value: symbol)
+            HStack(spacing: 7) {
+                Image(systemName: symbol)
+                    .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace.magic(fallback: .downUp.wholeSymbol)))
+                    // The same small nod for every tile, so each toggle visibly registers.
+                    .symbolEffect(.bounce.down.wholeSymbol, options: .speed(1.5), value: reduceMotion ? false : on)
+                    .font(.system(size: 15, weight: .semibold))
+                if showsLabel {
+                    Text(label).font(.system(size: 13.5, weight: .semibold))
+                }
+            }
+            .foregroundStyle(.white.opacity(tint != nil || on ? 1 : 0.55))
+            .frame(maxWidth: .infinity)
+            .frame(height: NotchModel.tileHeight)
+            .background(tint ?? Color.white.opacity(on ? 0.2 : 0.09), in: RoundedRectangle(cornerRadius: NotchModel.innerRadius, style: .continuous))
+            // Muted or not must read as a change of state, not a flicker.
+            .animation(.easeOut(duration: 0.15), value: on)
+            .animation(.spring(response: 0.3, dampingFraction: 1), value: symbol)
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(on && tint == nil ? .isSelected : [])
