@@ -13,13 +13,12 @@ struct ToolOutput: Sendable {
 
 /// The call itself: ringing, the live conversation, what the user says and points at.
 ///
-/// Two parts make up the "Claude" on the line. A fast streaming voice session (`VoiceBrain`)
-/// does the talking, so replies start within about a second. The coding agent — which can
-/// actually build things — follows along live over MCP: `listen` hands it what was just said and
-/// shown, `tell` lets it speak through the voice. The call stays open while it works.
+/// The one who answers is the chat the user called, over MCP: `listen` hands it what was just
+/// said and shown, and what it sends with `tell` is spoken word for word at the next pause. There
+/// is no model of Daydream's own on the line. While the chat works, the island shows it at work.
 ///
 /// This class wires the hardware (microphone, speaker, camera) to the logic. The decisions —
-/// when a turn is over, when the user is cutting in, how a reply splits into sentences — are
+/// when a turn is over, when the user is cutting in, how a message splits into sentences — are
 /// made by small value types in `DaydreamCore`, where they are tested.
 @MainActor @Observable
 final class CallManager {
@@ -58,21 +57,11 @@ final class CallManager {
         /// Pointing captures of the turn being spoken right now.
         var pointings: [Pointing] = []
         var lastPointingAt = Date.distantPast
+        /// How many moments the user has pointed at so far; each gets its own number, [☞n].
+        var pointed = 0
         /// Changes with every turn, so a slow screenshot can't land in the next one.
         var generation = 0
-        /// Finished turns waiting to be sent to the voice.
-        var completedTurns: [Turn] = []
-        var lastSentSignature: [UInt8]?
-        var userTurnsSent = 0
         var endedBy = "the user"
-        var voiceRestarts = 0
-        /// Waiting for the voice to start answering; if the user speaks again first, the reply is dropped.
-        var awaitingReply = false
-        var replyDropped = false
-        var lastTurnCompletedAt = Date.distantPast
-        /// The reply to the turn just handed over may be thought about at once, but not spoken
-        /// before this moment: only then is it clear the user has really finished.
-        var speakNotBefore = Date.distantPast
         /// The voice fell silent for a sound that might be the user; undecided since then.
         var cutInPausedAt: Date?
     }
@@ -80,7 +69,6 @@ final class CallManager {
     /// Enough of a running call to pick it up again after the app was restarted.
     private struct Resumable: Codable {
         var peer: String
-        var briefing: String?
         var language: String
         var lines: [String]
         var owner: String?
@@ -100,17 +88,6 @@ final class CallManager {
         var waiting = 0
 
         var title: String { name.isEmpty ? client : "\(name) – \(client)" }
-    }
-
-    private struct Reply {
-        /// Everything the voice wrote, markers removed.
-        var full = ""
-        /// What was actually audible, if the user cut in.
-        var heardOnly: String?
-        /// The user kept talking before anything was spoken, so the reply was dropped.
-        var dropped = false
-        var wantsHangUp = false
-        var failure: String?
     }
 
     // MARK: Observable state
@@ -139,7 +116,7 @@ final class CallManager {
     private(set) var micLevel: Float = 0
     /// The microphone is picking up the user's voice at this moment — known well before the
     /// first word has been recognised.
-    private(set) var userAudible = false
+    private(set) var userAudible = false { didSet { changed.notify() } }
     /// How loud the voice is right now, 0…1.
     private(set) var voiceLevel: Float = 0
     private(set) var notice: String?
@@ -170,8 +147,6 @@ final class CallManager {
     @ObservationIgnored private let audio = AudioPipeline()
     @ObservationIgnored private let transcriber = LiveTranscriber()
     @ObservationIgnored private let chimes = Chimes()
-    /// The voice of the call; which assistant speaks is settled when a call starts.
-    @ObservationIgnored private var brain: any VoiceEngine = VoiceBrain()
     /// Rung whenever something a waiter might be waiting for has changed.
     @ObservationIgnored private let changed = Signal()
 
@@ -181,9 +156,6 @@ final class CallManager {
     @ObservationIgnored private var talk = Conversation()
     /// The ticker and the conversation loop of the current call. Cancelling it stops both.
     @ObservationIgnored private var callTask: Task<Void, Never>?
-    /// The greeting, already being written while the phone rings.
-    @ObservationIgnored private var opening: AsyncStream<VoiceBrain.Event>?
-    @ObservationIgnored private var briefing: String?
     /// Counts up with every call attempt; work started for an earlier one checks it and stops.
     @ObservationIgnored private var callID = 0
     /// Why the most recent call failed to connect, if it did.
@@ -213,7 +185,6 @@ final class CallManager {
     /// The most recent finished call, for `last_call`.
     @ObservationIgnored private var lastCall: ToolOutput?
     @ObservationIgnored private var resumeSavedAt = Date.distantPast
-    @ObservationIgnored private var resumeContext: String?
 
     init(settings: Settings) {
         self.settings = settings
@@ -224,13 +195,12 @@ final class CallManager {
 
     // MARK: - User actions (menu bar, notch)
 
-    /// The user phones Claude — a particular chat, or (with nil) just the voice.
     /// The user wants a call. With one chat waiting it is called; otherwise the island asks whom.
     func startCall() {
         guard phase == .idle else { return }
         let chats = reachableChats
         switch CallChoice.when(chatsWaiting: chats.count) {
-        case .direct: dial(chat: chats.first?.id)
+        case .direct: dial(chat: chats[0].id)
         case .ask: askWhomToCall()
         }
     }
@@ -246,8 +216,8 @@ final class CallManager {
         }
     }
 
-    /// The answer: a chat, or nil for the voice alone.
-    func choose(chat id: String?) {
+    /// The answer: the chat to call.
+    func choose(chat id: String) {
         guard phase == .choosing else { return }
         choosingTimeout?.cancel()
         phase = .idle
@@ -260,18 +230,16 @@ final class CallManager {
         phase = .idle
     }
 
-    func dial(chat id: String? = nil) {
-        guard phase == .idle else { return }
+    /// Calls a chat that is waiting: it is the one who answers.
+    func dial(chat id: String) {
+        guard phase == .idle, let chat = chats.first(where: { $0.id == id }) else { return }
         callID += 1
-        let chat = chats.first { $0.id == id }
-        owner = chat?.id
-        peerName = chat?.client ?? "Claude"
+        owner = chat.id
+        peerName = chat.client
         lastFailure = nil
         phase = .dialing
         chimes.startRinging(.outgoingRing)
         warmUp()
-        briefing = nil
-        guard startBrain(briefing: nil, caller: nil) else { return }
         Task { await connect() }
     }
 
@@ -339,7 +307,7 @@ final class CallManager {
     // MARK: - The agents' side (MCP tools)
 
     /// An agent asks for a call. Rings, and returns as soon as the user has picked up (or not).
-    func ring(reason: String, briefing: String, from peer: String, session: String?) async -> ToolOutput {
+    func ring(reason: String, from peer: String, session: String?) async -> ToolOutput {
         // Someone calling beats the question of whom to call.
         cancelChoosing()
         guard phase == .idle else {
@@ -356,10 +324,6 @@ final class CallManager {
         phase = .ringing(reason: reason)
         chimes.startRinging(.incomingRing)
         warmUp()
-        self.briefing = briefing.isEmpty ? reason : briefing
-        guard startBrain(briefing: self.briefing, caller: peer) else {
-            return ToolOutput(text: "The call couldn't be started: \(lastFailure ?? "unknown error")", isError: true)
-        }
 
         _ = await changed.wait(timeout: 40) { self.callID != id || self.phase == .active || self.phase == .connecting }
         if case .ringing = phase, callID == id {
@@ -380,8 +344,9 @@ final class CallManager {
         }
         lastListenAt = .now
         return ToolOutput(text: """
-        The user picked up; the voice is greeting them now. The call stays open — it is a working session, not a single question.
-        Call `listen` now, and again after everything you do, for as long as the call lasts.
+        The user picked up. Greet them and say why you called, in a sentence or two with `tell`: it is spoken word for word. \
+        The call stays open — it is a working session, not a single question. Call `listen` now, and again after \
+        everything you do, for as long as the call lasts.
         """)
     }
 
@@ -406,8 +371,8 @@ final class CallManager {
                 ? "Nothing new on the call in the last \(Int(timeout)) s; it is still open. Call `listen` again."
                 : "No call is in progress, and none started. Call `listen` again to keep waiting, or `call_user` to ring them.")
         }
-        // Let the rest of the thought (and the voice's short answer) arrive before handing it over.
-        _ = await changed.wait(timeout: 1.2) { self.phase != .active || (!self.userTalking && !self.thinking) }
+        // If they are still talking, let the rest of the thought arrive before handing it over.
+        _ = await changed.wait(timeout: 1.2) { self.phase != .active || !self.userTalking }
         // Given up on while waiting: what was said stays undelivered, for the next `listen`.
         if Task.isCancelled { return ToolOutput(text: "Cancelled.") }
 
@@ -419,7 +384,11 @@ final class CallManager {
         var text = LiveFeed<Data>.lines(for: batch).joined(separator: "\n")
         if phase == .active {
             // From here until it listens again, the agent is busy with what it was just given.
-            if batch.contains(where: { $0.kind == .user }), agentActivity == nil { showActivity(.working) }
+            if batch.contains(where: { $0.kind == .user }) {
+                // The chat has what was said: the island stops waiting and shows it at work.
+                thinking = false
+                if agentActivity == nil { showActivity(.working) }
+            }
             if !images.isEmpty { text += "\n\nAttached: what the user pointed at ([☞n]), in order." }
             if cameraRunning, batch.contains(where: { $0.kind == .user }), images.count < 7,
                let frame = camera.snapshotJPEG(maxDimension: 1024) {
@@ -427,14 +396,15 @@ final class CallManager {
                 text += "\nLast image: what their camera shows right now."
             }
             text += """
-            \n\nThe call is still open and the user is waiting for you to act. Do the work now; say anything they should \
-            hear with `tell` (start with a short one if the work takes more than a few seconds); then call `listen` again.
+            \n\nThe call is still open and the user is waiting for you. Answer with `tell` now, before any other tool \
+            call: it is spoken word for word, so one or two plain spoken sentences. If the work takes more than a few \
+            seconds, that first `tell` says what you will do; then do it, and call `listen` again.
             """
         }
         return ToolOutput(text: text, images: images)
     }
 
-    /// The agent speaks: the voice passes this on at the next gap in the conversation.
+    /// The chat speaks: its words are spoken as they are, at the next gap in the conversation.
     func tell(_ message: String, session: String?, client: String) -> ToolOutput {
         let message = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return ToolOutput(text: "Nothing to say.", isError: true) }
@@ -450,7 +420,7 @@ final class CallManager {
         }
         agentNotes.append((message, .now))
         changed.notify()
-        return ToolOutput(text: "The voice will say this at the next pause. Call `listen` to hear how they react.")
+        return ToolOutput(text: "It will be spoken word for word at the next pause. Call `listen` to hear how they react.")
     }
 
     /// The agent says what it is doing right now; the island shows it until it listens again.
@@ -573,33 +543,6 @@ final class CallManager {
         }
     }
 
-    /// Starts the voice session and has it write its first words right away, so that they are
-    /// ready to be spoken the moment the call connects.
-    private func startBrain(briefing: String?, caller: String?) -> Bool {
-        do {
-            // A voice left over from the last call must not keep running beside a different one.
-            let engine = try VoiceEngines.make(calling: caller ?? chats.first { $0.id == owner }?.client, override: settings.voiceEngine)
-            if engine.name != brain.name {
-                brain.stop()
-                brain = engine
-            }
-            // Calling the voice alone, it is whoever speaks; a chat keeps its own name.
-            if owner == nil, caller == nil { peerName = brain.name }
-            try brain.start(
-                systemPrompt: VoicePrompt.system(language: language, briefing: briefing, caller: caller, name: caller ?? brain.name),
-                folder: settings.callFolder
-            )
-            let first = resumeContext.map { VoicePrompt.resumeCue(conversation: $0) } ?? VoicePrompt.greetingCue
-            resumeContext = nil
-            opening = brain.send(text: first, images: [])
-            return true
-        } catch {
-            lastFailure = error.localizedDescription
-            endCall(notice: error.localizedDescription)
-            return false
-        }
-    }
-
     private func connect() async {
         chimes.stopRinging()
         phase = .connecting
@@ -644,10 +587,6 @@ final class CallManager {
         }
 
         talk = Conversation()
-        // Thinking starts after a short pause; speaking waits until the pause has proved to be
-        // the end (see `speakNotBefore`). People plan their answer while still listening.
-        talk.turns.endOfTurnSilence = 0.35
-        talk.turns.unfinishedSilence = 0.9
         userCaption = ""
         userTalking = false
         claudeCaption = ""
@@ -703,9 +642,6 @@ final class CallManager {
         callID += 1
         callTask?.cancel()
         callTask = nil
-        opening = nil
-        resumeContext = nil
-        brain.stop()
         chimes.stopRinging()
         Diagnostics.note("call ended (was active: \(wasActive), by \(talk.endedBy), notice: \(notice ?? "-"))")
         // Stopping a capture session blocks for a moment, and the preview on screen waits for
@@ -800,7 +736,7 @@ final class CallManager {
     private func saveForResume() {
         guard Date.now.timeIntervalSince(resumeSavedAt) > 2 else { return }
         resumeSavedAt = .now
-        let state = Resumable(peer: peerName, briefing: briefing, language: settings.language,
+        let state = Resumable(peer: peerName, language: settings.language,
                               lines: talk.transcript.recentLines(30), owner: owner,
                               ownerName: owner.flatMap { id in chats.first { $0.id == id }?.name })
         guard let data = try? JSONEncoder().encode(state) else { return }
@@ -825,7 +761,6 @@ final class CallManager {
 
         callID += 1
         peerName = state.peer
-        briefing = state.briefing
         owner = state.owner
         if let owner {
             touch(owner, name: state.ownerName, client: state.peer)
@@ -833,250 +768,76 @@ final class CallManager {
         }
         lastFailure = nil
         lastListenAt = .now
-        resumeContext = state.lines.isEmpty ? "(nothing had been said yet)" : state.lines.joined(separator: "\n")
         reconnecting = true
         Diagnostics.note("resuming a call interrupted \(Int(Date.now.timeIntervalSince(saved))) s ago")
         phase = .connecting
         warmUp()
-        guard startBrain(briefing: state.briefing, caller: state.peer) else { return }
         Task { await connect() }
     }
 
     // MARK: - The conversation
 
-    /// Reply, listen, reply, listen — until someone hangs up.
+    /// Speaks what the chat wants said, each time there is a gap, until someone hangs up. What
+    /// the user says goes the other way by itself: each finished turn is handed over to the chat
+    /// (`handOver`) the moment it ends.
     private func converse(call id: Int) async {
         Diagnostics.note("conversation loop started")
-        var reply = opening ?? brain.send(text: VoicePrompt.greetingCue, images: [])
-        opening = nil
-        /// What the agent asked to have said in the message being answered right now.
-        var notesInFlight: [(text: String, at: Date)] = []
-
         while phase == .active, callID == id, !Task.isCancelled {
-            let result = await speak(reply)
-            guard phase == .active, callID == id, !Task.isCancelled else { return }
-
-            if let failure = result.failure {
-                // What the agent wanted said was not said: it goes back to the front of the queue
-                // for the new session.
-                agentNotes.insert(contentsOf: notesInFlight, at: 0)
-                notesInFlight = []
-                // The voice session died or went silent. The call is meant to stay up, so start
-                // a fresh session with the conversation so far instead of hanging up.
-                talk.voiceRestarts += 1
-                Diagnostics.note("voice session failed (\(failure)); restart \(talk.voiceRestarts)")
-                guard talk.voiceRestarts <= 3 else {
-                    talk.endedBy = "an error"
-                    endCall(notice: failure)
-                    return
-                }
-                resumeContext = talk.transcript.recentLines(30).joined(separator: "\n")
-                guard startBrain(briefing: briefing, caller: peerName) else { return }
-                reply = opening ?? brain.send(text: "[You are back on the line.]", images: [])
-                opening = nil
-                continue
-            }
-            // A reply that was dropped or cut off never delivered what the agent wanted said:
-            // those notes go back to the front of the queue.
-            // A reply came through: the voice is healthy again, however often it failed before.
-            talk.voiceRestarts = 0
-            if result.dropped || result.heardOnly != nil, !notesInFlight.isEmpty {
-                agentNotes.insert(contentsOf: notesInFlight, at: 0)
-            }
-            notesInFlight = []
-            if let heardOnly = result.heardOnly {
-                if !heardOnly.isEmpty { log(.voice, heardOnly + " — (interrupted)") }
-            } else if !result.full.isEmpty, !result.dropped {
-                log(.voice, result.full)
-            }
-            if result.wantsHangUp, result.heardOnly == nil, !result.dropped {
-                talk.endedBy = brain.name
-                endCall()
-                return
-            }
-
             _ = await changed.wait(timeout: 24 * 3600) {
-                !self.talk.completedTurns.isEmpty || self.phase != .active || self.callID != id
-                    // What the agent wants said waits for a gap: never over the user.
-                    || (!self.agentNotes.isEmpty && !self.userTalking)
+                self.phase != .active || self.callID != id || self.gapForWords
             }
             guard phase == .active, callID == id, !Task.isCancelled else { return }
-
-            var (text, images) = collectTurns()
-            if !agentNotes.isEmpty {
-                notesInFlight = agentNotes
-                agentNotes = []
-                // The agent takes a while; by the time its note arrives the talk may have moved
-                // on. The voice is told how old a note is, so it doesn't answer the past.
-                let notes = notesInFlight.map { note -> String in
-                    let age = Int(Date.now.timeIntervalSince(note.at))
-                    return age < 20 ? note.text
-                        : "\(note.text) (Written \(age) seconds ago. If the conversation has moved on since, mention it in half a sentence at most, or leave it out.)"
-                }
-                text = text.isEmpty
-                    ? VoicePrompt.agentNotes(notes, userSpoke: false)
-                    : text + "\n" + VoicePrompt.agentNotes(notes, userSpoke: true)
-            } else if !agentIsListening, talk.userTurnsSent == 1 {
-                text += "\n" + VoicePrompt.noAgentNote
-            }
-            if let heardOnly = result.heardOnly {
-                text = VoicePrompt.cutInNote(heardOnly: heardOnly) + "\n" + text
-            } else if result.dropped {
-                text = VoicePrompt.droppedReplyNote + "\n" + text
-            }
-            reply = brain.send(text: text, images: images)
+            if gapForWords { await speakNotes(call: id) }
         }
     }
 
-    /// Speaks a reply while it is still being written.
-    private func speak(_ stream: AsyncStream<VoiceBrain.Event>) async -> Reply {
-        var result = Reply()
-        var parser = ReplyParser()
-        var first = true
-        talk.awaitingReply = true
-        talk.replyDropped = false
-        thinking = true
+    /// Something is waiting to be said, and the user isn't talking: it is never said over them.
+    private var gapForWords: Bool {
+        !agentNotes.isEmpty && !userTalking && !userAudible
+    }
 
-        let (sentences, feed) = AsyncStream<String>.makeStream()
-        let fallback = settings.language
-        async let outcome = audio.speak(sentences: sentences, fallbackLanguage: fallback)
-
-        func voice(_ sentence: String) {
-            guard !sentence.isEmpty, !talk.replyDropped else { return }
-            if first {
-                first = false
-                claudeCaption = ""
-                claudeSpeaking = true
-                talk.awaitingReply = false
-                thinking = false
-            }
-            claudeCaption += (claudeCaption.isEmpty ? "" : " ") + sentence
-            result.full += (result.full.isEmpty ? "" : " ") + sentence
-            feed.yield(sentence)
-        }
-
-        // A reply that hasn't begun after this long isn't coming.
-        let startedWaiting = Date.now
-        let watchdog = Task { [brain] in
-            try? await Task.sleep(for: .seconds(10))
-            if !Task.isCancelled { brain.giveUp("The voice didn't answer.") }
-        }
-        var gotFirst = false
-
-        events: for await event in stream {
-            if !gotFirst {
-                gotFirst = true
-                watchdog.cancel()
-                Diagnostics.note("reply began after \(Int(Date.now.timeIntervalSince(startedWaiting) * 1000)) ms")
-            }
-            switch event {
-            case .text(let delta):
-                for sentence in parser.consume(delta) {
-                    if first { await holdWhileUserIsAudible() }
-                    voice(sentence)
-                }
-            case .done:
-                break events
-            case .failed(let message):
-                result.failure = message
-                break events
-            }
-        }
-        if let rest = parser.finish() {
-            if first { await holdWhileUserIsAudible() }
-            voice(rest)
-        }
-        feed.finish()
-        watchdog.cancel()
-        result.wantsHangUp = parser.wantsHangUp
-
-        if case .interrupted(let spoken) = await outcome { result.heardOnly = spoken }
-        // Which voice actually spoke — the first thing to check when it "sounds different".
-        if !first { Diagnostics.note("spoken with: \(Set(audio.lastRoutes).sorted().joined(separator: " | "))") }
-        claudeSpeaking = false
-        talk.awaitingReply = false
+    /// Speaks everything the chat has asked to have said, word for word.
+    private func speakNotes(call id: Int) async {
+        let sentences = SpokenText.sentences(agentNotes.map(\.text).joined(separator: "\n"))
+        agentNotes = []
+        guard !sentences.isEmpty else { return }
+        let said = sentences.joined(separator: " ")
         thinking = false
-        result.dropped = talk.replyDropped
-        // A stray "mhm" while the voice was talking isn't a turn of its own.
-        if !first, result.heardOnly == nil, !result.dropped,
-           Deixis.wordCount(talk.turns.currentText) < 2, talk.pointings.isEmpty {
-            abandonTurn()
-        }
-        return result
-    }
-
-    /// Before the first word of a reply: if the microphone hears the user right now, they are
-    /// still talking and the recogniser just hasn't caught up. Wait a moment — if words follow,
-    /// the reply is dropped (see `heard`) and the whole thought is answered instead.
-    private func holdWhileUserIsAudible() async {
-        let began = Date.now
-        while phase == .active, !talk.replyDropped {
-            let now = Date.now
-            let lastVoice = talk.turns.lastVoiceAt
-            let userIsAudible = lastVoice > talk.lastTurnCompletedAt
-                && now.timeIntervalSince(lastVoice) < 0.4
-                && now.timeIntervalSince(began) < 1.5
-            // Still inside the pause that has to pass before the turn counts as finished.
-            let tooEarly = now < talk.speakNotBefore
-            guard userIsAudible || tooEarly else { return }
-            try? await Task.sleep(for: .milliseconds(40))
+        claudeCaption = said
+        claudeSpeaking = true
+        let (stream, feed) = AsyncStream<String>.makeStream()
+        for sentence in sentences { feed.yield(sentence) }
+        feed.finish()
+        let outcome = await audio.speak(sentences: stream, fallbackLanguage: settings.language)
+        claudeSpeaking = false
+        guard phase == .active, callID == id else { return }
+        // Which voice actually spoke — the first thing to check when it "sounds different".
+        Diagnostics.note("spoke the chat's words with: \(Set(audio.lastRoutes).sorted().joined(separator: " | "))")
+        if case .interrupted(let spoken) = outcome {
+            talk.transcript.append(.assistant, (spoken.isEmpty ? "…" : spoken) + " — (interrupted)")
+            // The chat should know what didn't get through.
+            log(.status, spoken.isEmpty
+                ? "They cut in before any of your last message was spoken."
+                : "They cut in; of your last message they heard only: “\(spoken)”")
+        } else {
+            talk.transcript.append(.assistant, said)
+            // A stray "mhm" while it was being spoken isn't a turn of its own.
+            if Deixis.wordCount(talk.turns.currentText) < 2, talk.pointings.isEmpty { abandonTurn() }
         }
     }
 
-    /// Everything the user said since the last reply, with what they showed.
-    private func collectTurns() -> (text: String, images: [Data]) {
-        let turns = talk.completedTurns
-        talk.completedTurns = []
-
-        var lines: [String] = []
-        var legend: [String] = []
+    /// A finished turn goes to the chat: what was said, with a numbered mark [☞n] where they
+    /// said "here", and a picture of each of those moments.
+    private func handOver(_ turn: Turn) {
+        var markers: [Int: Int] = [:]
         var images: [Data] = []
-        for turn in turns {
-            var markers: [Int: Int] = [:]
-            let firstImage = images.count
-            for pointing in turn.pointings.sorted(by: { $0.occurrence < $1.occurrence }) {
-                images.append(pointing.jpeg)
-                if talk.images.count < 8 { talk.images.append(pointing.jpeg) }
-                markers[pointing.occurrence] = images.count
-                legend.append(VoicePrompt.pointingLegend(index: images.count, isScreen: pointing.source == .screen))
-            }
-            let annotated = Deixis.annotate(turn.text, markers: markers)
-            lines.append(annotated)
-            log(.user, annotated, images: Array(images[firstImage...]))
+        for pointing in turn.pointings.sorted(by: { $0.occurrence < $1.occurrence }) {
+            talk.pointed += 1
+            markers[pointing.occurrence] = talk.pointed
+            images.append(pointing.jpeg)
+            if talk.images.count < 8 { talk.images.append(pointing.jpeg) }
         }
-
-        // A plain camera frame costs about a second of thinking time, so it is only sent when it
-        // is likely to matter: on the first turn, when the view changed, or when they refer to it.
-        if images.isEmpty, cameraRunning, !turns.isEmpty {
-            let signature = camera.signature()
-            let said = lines.joined(separator: " ").lowercased()
-            let refersToIt = VoicePrompt.lookWords.contains { said.contains($0) }
-            // A changed view alone is not a reason any more: hands move all the time, and every
-            // image delays the answer by seconds. A changed view is only sent along when the
-            // user has paused long enough for it not to cost the flow of the conversation.
-            let changedAndUnhurried = Self.differs(signature, talk.lastSentSignature) && lines.joined().count < 25
-            if talk.userTurnsSent == 0 || refersToIt || changedAndUnhurried,
-               let frame = camera.snapshotJPEG(maxDimension: 640) {
-                images.append(frame)
-                talk.lastSentSignature = signature
-                legend.append(VoicePrompt.cameraLegend)
-            }
-        }
-        if !turns.isEmpty { talk.userTurnsSent += 1 }
-        // Every image costs the voice about a second before it can answer. It gets the two
-        // most recent; the agent following along still receives all of them.
-        if images.count > 2 {
-            let total = images.count
-            images = Array(images.suffix(2))
-            legend = ["[They pointed \(total) times. Attached are only the last two moments: image 1 is ☞\(total - 1), image 2 is ☞\(total).]"]
-        }
-        return ((lines + legend).joined(separator: "\n"), images)
-    }
-
-    private static func differs(_ a: [UInt8]?, _ b: [UInt8]?) -> Bool {
-        guard let a, let b, a.count == b.count, !a.isEmpty else { return a != nil }
-        let total = zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
-        return total / a.count > 12
+        log(.user, Deixis.annotate(turn.text, markers: markers), images: images)
     }
 
     // MARK: - Hearing the user
@@ -1093,12 +854,8 @@ final class CallManager {
         for event in talk.turns.heard(text, isFinal: isFinal, now: .now) {
             switch event {
             case .userSpoke:
-                // They went on talking before the voice had said anything: drop the reply that
-                // is being written and wait for the whole thought instead.
-                if talk.awaitingReply, !talk.replyDropped {
-                    talk.replyDropped = true
-                    brain.interrupt()
-                }
+                // Talking again: no longer waiting for an answer to what came before.
+                thinking = false
             case .pointingWord(let occurrence):
                 capturePointing(occurrence: occurrence)
             case .requestFinalize, .turnCompleted:
@@ -1115,7 +872,6 @@ final class CallManager {
             // Words: it really is the user.
             talk.cutInPausedAt = nil
             audio.interrupt()
-            brain.interrupt()
         }
     }
 
@@ -1207,30 +963,20 @@ final class CallManager {
         if audible != userAudible { userAudible = audible }
         guard talk.turns.isMidTurn else { return }
 
-        let lastVoice = talk.turns.lastVoiceAt
         for event in talk.turns.tick(now: now) {
             switch event {
             case .requestFinalize:
                 transcriber.finalizeNow()
             case .turnCompleted(let text, let forced):
-                talk.completedTurns.append(Turn(text: text, pointings: talk.pointings))
-                talk.lastTurnCompletedAt = now
-                talk.speakNotBefore = lastVoice.addingTimeInterval(Deixis.looksFinished(text) ? 0.7 : 1.5)
+                handOver(Turn(text: text, pointings: talk.pointings))
                 // The answer to an earlier turn has no place under this new one.
                 claudeCaption = ""
                 talk.pointings = []
                 talk.generation += 1
                 userTalking = false
-                // Heard without looking: "got it, thinking" — once the pause has proved to be the
-                // end of the turn, and only if the answer isn't already on its way out.
-                let call = callID, generation = talk.generation, settled = talk.speakNotBefore
-                Task {
-                    let wait = settled.timeIntervalSinceNow
-                    if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-                    if call == callID, phase == .active, generation == talk.generation, thinking, !userTalking, !talk.replyDropped {
-                        if settings.cueSounds { chimes.play(.sent) }
-                    }
-                }
+                thinking = true
+                // Heard without looking: "got it" — the turn is over and on its way to the chat.
+                if settings.cueSounds { chimes.play(.sent) }
                 Diagnostics.note(forced ? "turn handed over (recogniser never committed)" : "turn handed over")
                 changed.notify()
             case .userSpoke, .pointingWord:

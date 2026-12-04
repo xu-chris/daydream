@@ -24,8 +24,6 @@ final class Settings {
     var shareScreen: Bool { didSet { defaults.set(shareScreen, forKey: "shareScreen") } }
     /// Talking over Claude stops its speech.
     var allowInterrupt: Bool { didSet { defaults.set(allowInterrupt, forKey: "allowInterrupt") } }
-    /// Folder the `claude` session is started in when the user places a call.
-    var callFolder: String { didSet { defaults.set(callFolder, forKey: "callFolder") } }
 
     /// Voice identifiers chosen for Claude; empty means "pick the best installed one".
     var voiceDE: String { didSet { defaults.set(voiceDE, forKey: "voiceDE") } }
@@ -40,10 +38,6 @@ final class Settings {
     var cueSounds: Bool { didSet { defaults.set(cueSounds, forKey: "cueSounds") } }
     /// The welcome guide has been seen (or dismissed) once.
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
-
-    /// Not a setting anyone sees: forces which assistant speaks ("claude" or "codex"), for testing.
-    /// Left at "auto", Daydream decides (see `VoiceEngines.make`).
-    var voiceEngine: String { didSet { defaults.set(voiceEngine, forKey: "voiceEngine") } }
 
     /// The plain click on the menu bar icon opens the menu (and the secondary click calls),
     /// instead of the other way round.
@@ -66,7 +60,6 @@ final class Settings {
             "preferDeskView": true,
             "shareScreen": false,
             "allowInterrupt": true,
-            "callFolder": NSHomeDirectory(),
             "port": 4747,
         ])
         language = defaults.string(forKey: "language") ?? "en"
@@ -74,12 +67,10 @@ final class Settings {
         preferDeskView = defaults.bool(forKey: "preferDeskView")
         shareScreen = defaults.bool(forKey: "shareScreen")
         allowInterrupt = defaults.bool(forKey: "allowInterrupt")
-        callFolder = defaults.string(forKey: "callFolder") ?? NSHomeDirectory()
         voiceDE = defaults.string(forKey: "voiceDE") ?? ""
         voiceEN = defaults.string(forKey: "voiceEN") ?? ""
         systemVoice = defaults.object(forKey: "systemVoice") as? Bool ?? true
         cameraID = defaults.string(forKey: "cameraID") ?? ""
-        voiceEngine = defaults.string(forKey: "voiceEngine") ?? "auto"
         menuOnPlainClick = defaults.bool(forKey: "menuOnPlainClick")
         cueSounds = defaults.object(forKey: "cueSounds") as? Bool ?? true
         onboarded = defaults.bool(forKey: "onboarded")

@@ -22,19 +22,22 @@ final class MCPRouter {
     from what they ask for, and don't assume a codebase.
 
     How a call works:
-    • A fast voice model does the talking so the user gets an answer within a second. You are the other half of \
-    the same "Claude": you hear everything through `listen` and do the real work. The voice already acknowledges \
-    requests ("on it"); it cannot do or know anything you haven't told it.
+    • You are the one on the line. There is no other voice: what you send with `tell` is spoken to the user word \
+    for word, and what they say reaches you through `listen`. While you work, Daydream's island shows that you \
+    are on it, but only your `tell` says anything.
     • `call_user` rings them. Once they pick up, loop: `listen` → act on what they said and showed → `tell` them \
     what you did, found or need to know → `listen` again. Keep that loop going for as long as the call is open; \
     do not wait for the call to end before acting, and do not end your turn while it is open.
-    • Be quick and incremental. Make the smallest useful change, show it, `tell` in one sentence, listen again. \
-    If something takes longer than about ten seconds, `tell` them first what you are doing, and use \
-    `show_activity` so the island shows it while you work. When a requirement is \
+    • Answer at once: a call goes quiet while you think. Whenever they have said something, your very next \
+    tool call is `tell` — before you read, search, test or build anything — even if all it says is that you \
+    heard them and what you will do. When a call starts, greet them in a few words. Before \
+    anything that takes longer than a few seconds, `tell` them in one short line what you are doing, and use \
+    `show_activity` so the island shows it while you work. Be incremental: make the smallest useful change, show \
+    it, `tell` in one sentence, listen again. When a requirement is \
     ambiguous, ask with `tell` instead of guessing. A drawing, diagram or file that makes the idea visible is \
     often better than more words.
-    • `tell` text is rephrased and spoken aloud: one or two plain sentences in the user's language, no code, \
-    paths or markdown.
+    • `tell` text is spoken exactly as written: one or two plain spoken sentences in the user's language. No \
+    markdown, lists, code, file paths or links; say what they mean instead.
     • The user can also start the call themselves, choosing in Daydream's menu which chat to call. `listen` \
     waits for that too, so an idle `listen` is how you stay reachable — and `chat_name` is how they recognise \
     you among several chats. A call belongs to one chat; the others hear nothing of it.
@@ -183,7 +186,6 @@ final class MCPRouter {
         case "call_user":
             return await call.ring(
                 reason: arguments["reason"] as? String ?? "",
-                briefing: arguments["briefing"] as? String ?? "",
                 from: peer,
                 session: session
             )
@@ -232,12 +234,11 @@ final class MCPRouter {
     private static var tools: [[String: Any]] {
         [
             tool("call_user",
-                 "Ring the user on their Mac to start a live working call. Returns as soon as they pick up (or decline, or don't answer within ~40 s) — the call then stays open. Follow it with `listen` and speak with `tell`.",
+                 "Ring the user on their Mac to start a live working call. Returns as soon as they pick up (or decline, or don't answer within ~40 s) — the call then stays open. Greet them and say why you called with `tell`, then follow the call with `listen`.",
                  [
                     "reason": ["type": "string", "description": "One short line shown while ringing, e.g. \"Quick question about the login flow\"."],
-                    "briefing": ["type": "string", "description": "What the voice should open with: what you want to talk about and the background needed to discuss it sensibly. Write it in the user's language."],
                  ],
-                 required: ["reason", "briefing"]),
+                 required: ["reason"]),
             tool("listen",
                  "Call this when the user says \"wait for my call\" (\"warte auf meinen Anruf\") or asks you to be reachable on Daydream: it is the only way this chat can be called, so answering in words alone leaves them unable to reach you. Your ear on the call. Blocks until the user has said or shown something new (or a call has started or ended), then returns it with images of what they pointed at and the current camera view. Call it in a loop for as long as the call is open, acting between calls. Also waits for the user to start a call when none is running.",
                  [
@@ -245,8 +246,8 @@ final class MCPRouter {
                     "chat_name": ["type": "string", "description": "Two or three words naming what this chat is working on, e.g. the project (\"Daydream\"). The user sees it in Daydream's Call menu and picks the chat they want to talk to. Always pass it."],
                  ]),
             tool("tell",
-                 "Say something to the user on the open call, through the voice: what you just did, what you found, or a question. One or two plain spoken sentences in their language. Returns immediately; use `listen` for their reaction.",
-                 ["message": ["type": "string", "description": "What the user should hear."]],
+                 "Speak to the user on the open call: what you just did, what you found, or a question. Your words are spoken exactly as written, at the next pause, so write one or two plain spoken sentences in their language: no markdown, lists, code, paths or links. Returns immediately; use `listen` for their reaction.",
+                 ["message": ["type": "string", "description": "What the user should hear, word for word."]],
                  required: ["message"]),
             tool("last_call", "The full transcript of the most recent finished Daydream call, with images of what the user pointed at.", readOnly: true),
             tool("show_activity",

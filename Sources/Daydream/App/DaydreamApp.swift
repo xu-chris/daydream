@@ -220,7 +220,6 @@ struct MenuContent: View {
             if chats.count == 1, let only = chats.first {
                 Button("Call \(only.title)") { call.startCall() }
                     .keyboardShortcut("d")
-                Button("Call Just the Voice") { call.dial() }
             } else {
                 Button("Call…") { call.startCall() }
                     .keyboardShortcut("d")

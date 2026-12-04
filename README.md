@@ -9,17 +9,16 @@ It is not only for programming. Go through a sketch, ask for an honest second op
 
 ## How a call works
 
-Two parts make up the assistant on the line:
+You call a chat of the assistant you already use, connected over MCP (Claude, Claude Code, Codex, Cursor, …), and that chat is who answers. Daydream has no model of its own on the line: it turns what you say into text on the Mac, and speaks what the chat writes back word for word, with the Mac's own voices.
 
-- **The voice** is a small, fast Claude session that Daydream runs itself (through the `claude` CLI and your existing login). It answers within about a second, sentence by sentence.
-- **The agent** is whatever assistant is connected over MCP (Claude, Claude Code, Codex, Cursor, …). It follows the call live and does the actual work.
-
-The call stays open until you hang up. The agent loops:
+The call stays open until you hang up. The chat loops:
 
 1. `listen` – blocks until you have said or shown something new, and returns it with images of what you pointed at and the current camera view.
 2. It acts on that.
-3. `tell` – says what it did, found, or needs to know, through the voice.
+3. `tell` – says what it did, found, or needs to know. The text is spoken exactly as written, at the next pause.
 4. `listen` again.
+
+While the chat works, the island shows it (a short sound when your turn has been handed over, then what it is doing), but only `tell` says anything. Replies take as long as the chat takes, usually a few seconds.
 
 If the agent rebuilds and restarts Daydream during a call, the call reconnects by itself within a few seconds.
 
@@ -57,15 +56,15 @@ Tests for the UI-free logic:
 cd Packages/DaydreamCore && swift test
 ```
 
-Requirements: macOS 26 or later, Xcode 27, and Claude Code installed for the voice.
+Requirements: macOS 26 or later and Xcode 27.
 
 ## Distribution
 
-Daydream starts the `claude` command-line tool and `/usr/bin/say`, which the App Sandbox does not allow, so it cannot go on the Mac App Store as it is. It is set up for distribution from a website instead: hardened runtime is on, so an archive can be signed with a Developer ID certificate and notarized (Xcode's Organizer, or Xcode Cloud with the shared `Daydream` scheme).
+Daydream runs `/usr/bin/say` and, for connecting Claude Code in one click, the `claude` command-line tool, which the App Sandbox does not allow, so it cannot go on the Mac App Store as it is. It is set up for distribution from a website instead: hardened runtime is on, so an archive can be signed with a Developer ID certificate and notarized (Xcode's Organizer, or Xcode Cloud with the shared `Daydream` scheme).
 
 ## Privacy
 
-Speech is transcribed on the Mac. Transcripts of finished calls are saved to `~/Library/Application Support/Daydream/Calls/`. What you say and show is sent to the voice session and to the connected agent, and nowhere else.
+Speech is transcribed on the Mac. Transcripts of finished calls are saved to `~/Library/Application Support/Daydream/Calls/`. What you say and show is sent only to the chat you called.
 
 ## Releases
 

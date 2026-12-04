@@ -2,8 +2,8 @@
 import DaydreamCore
 import SwiftUI
 
-/// The question the island asks before a call: every chat that is waiting, and the voice alone.
-/// With no chat waiting it says how one gets there, instead of quietly calling nobody.
+/// The question the island asks before a call: every chat that is waiting. With none waiting it
+/// says how one gets there, instead of quietly calling nobody.
 struct ChatChooser: View {
     let call: CallManager
     let model: NotchModel
@@ -56,11 +56,6 @@ struct ChatChooser: View {
                 }
             }
 
-            ChooserRow(symbol: "waveform",
-                       title: "Just the voice",
-                       detail: chats.isEmpty ? "To think out loud; nobody does the work." : "No chat follows along.",
-                       quiet: true) { call.choose(chat: nil) }
-                .padding(.top, NotchModel.chooserRowSpacing)
         }
         .onAppear { setup.refresh() }
     }

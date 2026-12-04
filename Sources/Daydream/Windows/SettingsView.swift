@@ -244,28 +244,9 @@ private struct GeneralSettings: View {
                 if let launchProblem {
                     Text(launchProblem).font(.callout).foregroundStyle(.red)
                 }
-                LabeledContent("Calls start in") {
-                    HStack(spacing: 8) {
-                        Text((settings.callFolder as NSString).abbreviatingWithTildeInPath)
-                            .lineLimit(1).truncationMode(.middle)
-                            .foregroundStyle(.secondary)
-                        Button("Choose…") { chooseFolder() }
-                    }
-                }
             }
         }
         .formStyle(.grouped)
-    }
-
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.directoryURL = URL(fileURLWithPath: app.settings.callFolder)
-        panel.message = "The voice on a call you place yourself starts in this folder."
-        if panel.runModal() == .OK, let url = panel.url {
-            app.settings.callFolder = url.path
-        }
     }
 }
 
@@ -419,7 +400,7 @@ private struct AssistantSettings: View {
             } header: {
                 Text("Chats You Can Call")
             } footer: {
-                Text("A chat can be called while it is waiting for you: tell it “wait for my call”, or pick “Wait for my call” where your assistant lists Daydream's prompts. When you choose Call, Daydream asks which waiting chat you mean. Without one, a call reaches the voice alone: good for thinking out loud, but nobody does the work.")
+                Text("A chat can be called while it is waiting for you: tell it “wait for my call”, or pick “Wait for my call” where your assistant lists Daydream's prompts. When you choose Call, Daydream asks which waiting chat you mean. That chat is who answers: what it says is spoken to you as it wrote it.")
             }
         }
         .formStyle(.grouped)

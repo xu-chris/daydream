@@ -116,7 +116,7 @@ final class NotchModel {
     }
 
     /// The question "whom to call": a heading, a row per waiting chat — or a hint how a chat gets
-    /// there, or, with no assistant connected at all, the ones that can be — and the voice alone.
+    /// there, or, with no assistant connected at all, the ones that can be.
     func chooserHeight(for call: CallManager) -> CGFloat {
         let chats = min(call.reachableChats.count, CallChoice.visibleChats)
         let list: CGFloat
@@ -129,7 +129,7 @@ final class NotchModel {
             let rows = assistantsToConnect(for: call).count + 1
             list = 40 + CGFloat(rows) * (Self.tileHeight + Self.chooserRowSpacing) - Self.chooserRowSpacing
         }
-        return 6 + IslandTitle.height(.small) + 10 + list + Self.chooserRowSpacing + Self.tileHeight + Self.inset
+        return 6 + IslandTitle.height(.small) + 10 + list + Self.inset
     }
     /// Space between the island's visible edge and its content, at the sides and the bottom.
     static let inset: CGFloat = 16
