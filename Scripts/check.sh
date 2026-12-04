@@ -1,5 +1,6 @@
 #!/bin/zsh
-# What CI runs, and what to run before pushing: the package's tests, then a build of the app.
+# What CI (Xcode Cloud, through ci_scripts/) runs, and what to run before pushing: the package's
+# tests, then a build of the app.
 # The build is unsigned, so it needs no certificate or team; Scripts/bundle.sh makes the signed app.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -7,22 +7,24 @@ name: Release
 #      from the commits on main since the last release (Conventional Commits: feat → minor,
 #      fix or perf → patch, breaking → major), and the notes for it in CHANGELOG.md. Nothing is
 #      released yet; the notes can be edited in the pull request.
-#   2. Merge that pull request. Once CI has passed on the merged commit, the app is built,
-#      signed and notarized — and only when that has succeeded is the commit tagged and the
+#   2. Merge that pull request. Once Xcode Cloud, which is Daydream's CI (the package's tests
+#      and a build, see ci_scripts/), has passed on the merged commit, the app is built, signed
+#      and notarized here — and only when that has succeeded is the commit tagged and the
 #      release published, with the disk image attached. A build that fails leaves no tag and
 #      no release behind; fix it on main, and the same version is tried again.
 #
-# Commits that land on main in between are simply part of the next release.
+# Commits that land on main in between are simply part of the next release. The release build
+# itself stays on a GitHub Mac, where the signing, notarizing and update keys are kept.
 on:
   workflow_dispatch:
     inputs:
       rebuild:
         description: Leave empty to prepare the next release. Only to build an existing release again, give its version without the v (e.g. 0.4.4).
         required: false
-  workflow_run:
-    workflows: [CI]
+  # Xcode Cloud reports each build as a check suite. Every app's suites start this workflow;
+  # the plan below goes on only for Xcode Cloud's, passed, on main.
+  check_suite:
     types: [completed]
-    branches: [main]
 
 # Each job is given only what it needs.
 permissions: {}
@@ -51,7 +53,10 @@ jobs:
 
   plan:
     name: Plan
-    if: (github.event_name == 'workflow_dispatch' && inputs.rebuild != '') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.rebuild != '') ||
+      (github.event_name == 'check_suite' && github.event.check_suite.app.slug == 'xcode-cloud' &&
+       github.event.check_suite.conclusion == 'success' && github.event.check_suite.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -61,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event.check_suite.head_sha || github.sha }}
           persist-credentials: false
 
       # The version main says it is (written by the merged release pull request) is released
@@ -96,11 +101,11 @@ jobs:
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      # A new release is built from the commit CI passed on; there is no tag yet. An existing
+      # A new release is built from the commit Xcode Cloud passed; there is no tag yet. An existing
       # release is built again from its tag.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || format('v{0}', inputs.rebuild) }}
+          ref: ${{ github.event.check_suite.head_sha || format('v{0}', inputs.rebuild) }}
           persist-credentials: false
 
       - name: Select the newest Xcode
@@ -160,7 +165,7 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          COMMIT: ${{ github.event.check_suite.head_sha }}
         run: |
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "v$VERSION" build/release/* --repo "$GITHUB_REPOSITORY" --clobber

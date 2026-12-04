@@ -72,7 +72,7 @@ Releases are started by hand; what goes into them comes from the commits.
 
 1. Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: …`, `fix: …`).
 2. Nothing is released by pushing. To release what is on `main`, run the **Release** workflow by hand ("Run workflow" on GitHub, or `gh workflow run Release`). [Release Please](https://github.com/googleapis/release-please) then opens a pull request named "release X.Y.Z" — or brings the open one up to date — with the next version (`feat` → minor, `fix`/`perf` → patch, breaking → major) and the notes for it in `CHANGELOG.md`. The notes can be edited there.
-3. Merging that pull request is the release. Once CI has passed on the merged commit, the workflow builds the app on a macOS runner (`Scripts/release-build.sh`) and packs it as a disk image. Only when that has succeeded does it tag the commit and publish the GitHub release, with the image attached: a build that fails leaves no tag and no release behind.
+3. Merging that pull request is the release. Once Xcode Cloud has passed on the merged commit, the workflow builds the app on a macOS runner (`Scripts/release-build.sh`) and packs it as a disk image. Only when that has succeeded does it tag the commit and publish the GitHub release, with the image attached: a build that fails leaves no tag and no release behind.
 
 Release Please needs one repository setting: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
 
@@ -100,4 +100,4 @@ From then on every release carries `appcast.xml`, the signed list of versions, a
 
 `Scripts/dmg.sh` builds the same disk image locally. Run once from your own terminal, it asks Finder to lay the window out and saves that layout as `Config/dmg-layout.DS_Store`; commit the file, and the images built for releases get the same window.
 
-Xcode Cloud can build the project too, but the release image comes from GitHub: that is where signing, notarizing and attaching are documented and reproducible. `ci_scripts/` keeps Xcode Cloud's builds on the same version numbers, and can attach its own archive to a release if its workflow is given a `GITHUB_TOKEN` (see the comments in `ci_scripts/ci_post_xcodebuild.sh`).
+CI is Xcode Cloud: it builds every push to main, and `ci_scripts/ci_pre_xcodebuild.sh` runs the package's tests first, so a build there is what `Scripts/check.sh` does locally. Its passing build on main is what the Release workflow waits for. The release image itself still comes from GitHub: that is where signing, notarizing and attaching are documented and reproducible. `ci_scripts/` keeps Xcode Cloud's builds on the same version numbers, and can attach its own archive to a release if its workflow is given a `GITHUB_TOKEN` and started for the release's tag (see the comments in `ci_scripts/ci_post_xcodebuild.sh`).
