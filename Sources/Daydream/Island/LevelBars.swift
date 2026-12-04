@@ -122,21 +122,17 @@ struct LevelBars: View {
     }
 }
 
-/// The little light beside the timer: steady on air, breathing while a reply is on its way.
+/// The little light beside the timer: red and steady while Daydream hears you, grey while muted.
+/// It never moves — over an hour-long call, anything that blinks keeps pulling the eye, and the
+/// bars beside it already show that you are heard.
 struct StatusDot: View {
     var color: Color
-    var pulsing: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Image(systemName: "circle.fill")
             .font(.system(size: 6))
             .foregroundStyle(color)
-            .symbolEffect(.pulse, options: .repeating, isActive: pulsing && !reduceMotion)
-            // With Reduce Motion the cue is a dimmer dot instead of a moving one.
-            .opacity(pulsing && reduceMotion ? 0.6 : 1)
             .animation(.easeOut(duration: 0.15), value: color)
-            .animation(.easeOut(duration: 0.15), value: pulsing)
             .frame(width: 9, height: 9)
             .accessibilityHidden(true)
     }
@@ -150,7 +146,7 @@ struct CallStatus: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            StatusDot(color: call.muted ? .white.opacity(0.35) : Theme.hangUp, pulsing: call.thinking || call.agentWorking)
+            StatusDot(color: call.muted ? .white.opacity(0.35) : Theme.hangUp)
             timer
             LevelBars(mode: call.claudeSpeaking ? .speaking
                 // The moment you make a sound the bars are yours again, whatever was running.
