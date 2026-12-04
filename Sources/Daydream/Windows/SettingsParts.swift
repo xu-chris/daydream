@@ -7,8 +7,8 @@ import SwiftUI
 
 /// The top of a pane: its name, large and centred, and one sentence on what it is for.
 struct PaneHeader: View {
-    var title: String
-    var summary: String
+    var title: LocalizedStringKey
+    var summary: LocalizedStringKey
 
     var body: some View {
         // A section's header, not its content: content gets a card behind it, a header doesn't.
@@ -36,8 +36,8 @@ struct PaneHeader: View {
 /// A setting's name, its symbol in front, and a short line underneath saying what it does.
 struct SettingLabel: View {
     var symbol: String
-    var title: String
-    var detail: String?
+    var title: LocalizedStringKey
+    var detail: LocalizedStringKey?
     /// For a line that warns rather than explains.
     var detailTint: Color?
 
@@ -67,10 +67,10 @@ struct SettingLabel: View {
 /// is more to say.
 struct SettingRow<Control: View>: View {
     var symbol: String
-    var title: String
-    var detail: String?
+    var title: LocalizedStringKey
+    var detail: LocalizedStringKey?
     var detailTint: Color?
-    var info: String?
+    var info: LocalizedStringKey?
     @ViewBuilder var control: Control
 
     var body: some View {
@@ -88,9 +88,9 @@ struct SettingRow<Control: View>: View {
 /// An on/off setting, as a row.
 struct SettingToggle: View {
     var symbol: String
-    var title: String
-    var detail: String?
-    var info: String?
+    var title: LocalizedStringKey
+    var detail: LocalizedStringKey?
+    var info: LocalizedStringKey?
     @Binding var isOn: Bool
 
     var body: some View {
@@ -102,8 +102,8 @@ struct SettingToggle: View {
 
 /// The longer story of a setting, on demand, so that its row can stay one short line.
 struct InfoButton: View {
-    var text: String
-    var topic: String
+    var text: LocalizedStringKey
+    var topic: LocalizedStringKey
     @State private var shown = false
 
     var body: some View {
@@ -111,7 +111,7 @@ struct InfoButton: View {
             Image(systemName: "info.circle").foregroundStyle(.secondary)
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel("More about \(topic)")
+        .accessibilityLabel(Text("More about \(Text(topic))"))
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             Text(text)
                 .font(.callout)
@@ -126,7 +126,7 @@ struct InfoButton: View {
 
 /// A row that opens something: its name, and a chevron on the right.
 struct LinkRow: View {
-    var title: String
+    var title: LocalizedStringKey
     var action: () -> Void
 
     var body: some View {
@@ -149,6 +149,11 @@ struct PressDim: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.55 : 1)
     }
+}
+
+extension LocalizedStringKey {
+    /// Words shown as they are, in no catalog: a name, or what macOS or an assistant wrote.
+    static func verbatim(_ text: String) -> LocalizedStringKey { "\(text)" }
 }
 
 /// The version Daydream is, as the bundle says.
@@ -180,7 +185,7 @@ struct AboutSheet: View {
                             .frame(width: 88, height: 88)
                             .accessibilityHidden(true)
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("Daydream").font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary)
+                            Text(verbatim: "Daydream").font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary)
                             Text(AppVersion.short).font(.system(size: 20, weight: .regular)).foregroundStyle(.secondary)
                         }
                         Text("Talk it through with your AI assistant.")

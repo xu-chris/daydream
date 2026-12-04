@@ -14,7 +14,7 @@ struct IslandTitle: View {
         case small
     }
 
-    var text: String
+    var text: LocalizedStringKey
     var size = Size.regular
 
     var body: some View {
@@ -46,7 +46,7 @@ struct IslandTitle: View {
 
 /// A sentence or two under a title: what this is about, in plain words.
 struct IslandNote: View {
-    var text: String
+    var text: LocalizedStringKey
 
     var body: some View {
         Text(text)
@@ -64,7 +64,7 @@ struct EarSymbol: View {
     /// It breathes while something is under way (calling, connecting).
     var pulsing = false
     /// What it stands for, for the tooltip and VoiceOver; without one it is decoration.
-    var label: String?
+    var label: LocalizedStringKey?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -73,8 +73,8 @@ struct EarSymbol: View {
             .foregroundStyle(color)
             .symbolEffect(.pulse, options: .repeating, isActive: pulsing && !reduceMotion)
             .frame(width: pulsing ? 38 : 28, height: 22)
-            .help(label ?? "")
-            .accessibilityLabel(label ?? "")
+            .help(label.map { Text($0) } ?? Text(verbatim: ""))
+            .accessibilityLabel(label.map { Text($0) } ?? Text(verbatim: ""))
             .accessibilityHidden(label == nil)
     }
 }

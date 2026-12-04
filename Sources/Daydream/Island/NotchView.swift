@@ -218,7 +218,7 @@ struct NotchView: View {
                 VStack(alignment: .leading, spacing: NotchModel.ringNoteSpacing) {
                     IslandTitle(text: "\(call.callerName) is calling")
                     if !reason.isEmpty {
-                        IslandNote(text: reason).lineLimit(NotchModel.ringNoteLines)
+                        IslandNote(text: .verbatim(reason)).lineLimit(NotchModel.ringNoteLines)
                     }
                 }
                 .padding(.horizontal, NotchModel.questionPadding)

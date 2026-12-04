@@ -59,8 +59,8 @@ final class Permissions {
 /// One permission with what it is for, its state, and the button that changes it.
 struct PermissionRow: View {
     var symbol: String
-    var title: String
-    var purpose: String
+    var title: LocalizedStringKey
+    var purpose: LocalizedStringKey
     var state: Permissions.State
     var required = false
     var action: () -> Void
@@ -86,7 +86,7 @@ struct PermissionRow: View {
                     .labelStyle(.iconOnly)
                     .font(.system(size: 18))
                     .foregroundStyle(.green)
-                    .accessibilityLabel("\(title) is allowed")
+                    .accessibilityLabel(Text("\(Text(title)) is allowed"))
             } else {
                 Button(state == .denied ? "Open Settings…" : "Allow…", action: action)
             }

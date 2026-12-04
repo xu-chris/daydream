@@ -6,6 +6,8 @@ Pure logic (turn-taking, the echo gate, the spoken form of a chat's words, trans
 
 The app's sources are grouped by what they do under `Sources/Daydream`: `App` (entry point, menu bar item, settings store), `Call` (the call itself), `Audio`, `Camera`, `Assistants` (the MCP server, the stdio go-between, one-click setup), `Island` (the interface around the notch) and `Windows` (settings and the welcome guide). The project picks up files from these folders by itself. `Scripts/check.sh` runs what CI runs: the package's tests and an unsigned build.
 
+What the interface says is translated through `Sources/Daydream/Localizable.xcstrings` (English keys, German translations; the permission prompts in `InfoPlist.xcstrings`). Give new interface text a German translation there; island and settings components take `LocalizedStringKey`, and a name or message that must not be looked up goes in as `.verbatim(text)`. What goes to the chat, the MCP tools and the log stays English.
+
 `CallManager` only wires hardware (microphone, speaker, camera) to that logic. The chat the user called is who answers: there is no model of Daydream's own on the line. Per-call state lives in its `Conversation` value, which is replaced wholesale when a call connects or ends; don't add loose per-call variables next to it. Waiting for a change goes through `Signal` (`changed.wait`), never a polling loop; whatever changes waited-for state calls `changed.notify()`.
 
 ## Commits and releases

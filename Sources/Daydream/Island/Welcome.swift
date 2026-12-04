@@ -90,7 +90,7 @@ struct WelcomePanel: View {
             if welcome.step == .assistant {
                 VStack(spacing: NotchModel.chooserRowSpacing) {
                     ForEach(welcome.assistants) { client in
-                        ChooserRow(symbol: client.symbol, title: client.name, detail: "On this Mac", trailing: .label("Connect")) {
+                        ChooserRow(symbol: client.symbol, title: .verbatim(client.name), detail: "On this Mac", trailing: .connect) {
                             Task { await welcome.connect(client) }
                         }
                     }
@@ -113,7 +113,7 @@ struct WelcomePanel: View {
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 1), value: welcome.step)
     }
 
-    private var title: String {
+    private var title: LocalizedStringKey {
         switch welcome.step {
         case .hello: "Hello."
         case .microphone: "First, your voice"
@@ -123,7 +123,7 @@ struct WelcomePanel: View {
         }
     }
 
-    private var explanation: String {
+    private var explanation: LocalizedStringKey {
         switch welcome.step {
         case .hello: "I'm Daydream. Call your AI assistant and talk things through: show it a sketch, get an honest second opinion, hand it a task."
         case .microphone:
@@ -142,7 +142,7 @@ struct WelcomePanel: View {
         }
     }
 
-    private var action: String? {
+    private var action: LocalizedStringKey? {
         switch welcome.step {
         case .hello: "Get Started"
         case .microphone: welcome.permissions.microphone == .denied ? "Open System Settings" : "Allow Microphone"
@@ -152,7 +152,7 @@ struct WelcomePanel: View {
         }
     }
 
-    private var later: String? {
+    private var later: LocalizedStringKey? {
         switch welcome.step {
         case .hello: "Not Now"
         case .microphone, .camera: "Later"

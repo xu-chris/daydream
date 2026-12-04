@@ -78,18 +78,11 @@ struct Captions: View {
         .frame(maxWidth: .infinity, alignment: .center)
         .transition(riseIn)
         .animation(.easeOut(duration: 0.15), value: workLabel)
-        .accessibilityLabel("\(call.peerName): \(workLabel)")
+        .accessibilityLabel(Text("\(call.peerName): \(Text(workLabel))"))
     }
 
-    private var workLabel: String {
-        if !call.agentActivityLabel.isEmpty { return call.agentActivityLabel }
-        switch call.agentActivity {
-        case .thinking: return "Thinking it through…"
-        case .searching: return "Searching…"
-        case .reading: return "Reading…"
-        case .building: return "Building…"
-        case .working, nil: return "Working on it…"
-        }
+    private var workLabel: LocalizedStringKey {
+        call.agentActivityLabel.isEmpty ? (call.agentActivity ?? .working).label : .verbatim(call.agentActivityLabel)
     }
 
     private func bubble(_ text: String, mine: Bool, live: Bool) -> some View {
@@ -118,7 +111,7 @@ struct Captions: View {
             .transition(riseIn)
             // The bubble grows into its new size as words arrive, instead of jumping to it.
             .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1), value: text)
-            .accessibilityLabel("\(mine ? "You" : call.peerName): \(text)")
+            .accessibilityLabel(mine ? Text("You: \(text)") : Text("\(call.peerName): \(text)"))
     }
 }
 
@@ -184,6 +177,19 @@ struct SoftReveal: TextRenderer, Animatable {
                     }
                 }
             }
+        }
+    }
+}
+
+extension CallManager.AgentActivity {
+    /// What the chat is doing, in a few words, when it hasn't put it in its own.
+    var label: LocalizedStringKey {
+        switch self {
+        case .thinking: "Thinking it through…"
+        case .searching: "Searching…"
+        case .reading: "Reading…"
+        case .building: "Building…"
+        case .working: "Working on it…"
         }
     }
 }

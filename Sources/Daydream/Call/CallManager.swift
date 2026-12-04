@@ -337,7 +337,7 @@ final class CallManager {
         _ = await changed.wait(timeout: 40) { self.callID != id || self.phase == .active || self.phase == .connecting }
         if case .ringing = phase, callID == id {
             // The caller giving up is still the end of a call: it gets the same closing sound.
-            endCall(notice: "Missed call from \(peerName)")
+            endCall(notice: String(localized: "Missed call from \(peerName)"))
             return ToolOutput(text: "The user didn't answer. Continue in text, or try again later.")
         }
         _ = await changed.wait(timeout: 20) { self.callID != id || self.phase == .active }
@@ -633,7 +633,7 @@ final class CallManager {
 
     private func startCamera() async {
         guard await AVCaptureDevice.requestAccess(for: .video) else {
-            show(notice: "Camera access is off for Daydream.")
+            show(notice: String(localized: "Camera access is off for Daydream."))
             return
         }
         Diagnostics.note("camera starting")

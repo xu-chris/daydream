@@ -1,0 +1,2153 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    "%@" : {
+      "shouldTranslate" : false
+    },
+    "%@ has a form Daydream won't rewrite, so it was left as it is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat eine Form, die Daydream nicht umschreibt. Die Datei bleibt, wie sie ist."
+          }
+        }
+      }
+    },
+    "%@ has comments or a form Daydream won't rewrite, so it was left as it is. The entry is on the clipboard for you to paste in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enthält Kommentare oder hat eine Form, die Daydream nicht umschreibt. Die Datei bleibt, wie sie ist; der Eintrag liegt in der Zwischenablage, damit du ihn selbst einfügen kannst."
+          }
+        }
+      }
+    },
+    "%@ is allowed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist erlaubt"
+          }
+        }
+      }
+    },
+    "%@ is calling" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ruft an"
+          }
+        }
+      }
+    },
+    "%@ is connected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist verbunden"
+          }
+        }
+      }
+    },
+    "%@ is thinking" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ denkt nach"
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "shouldTranslate" : false
+    },
+    "%lld more assistants, not found on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weiterer Assistent, nicht auf diesem Mac gefunden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weitere Assistenten, nicht auf diesem Mac gefunden"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more assistant, not found on this Mac"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more assistants, not found on this Mac"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld more in Settings → Assistants." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weiterer unter Einstellungen → Assistenten."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weitere unter Einstellungen → Assistenten."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more in Settings → Assistants."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more in Settings → Assistants."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "A call that is already on picks up the change when it next connects." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein laufender Anruf übernimmt die Änderung, sobald er sich das nächste Mal verbindet."
+          }
+        }
+      }
+    },
+    "A right click asks whom to call." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Rechtsklick fragt, wen du anrufst."
+          }
+        }
+      }
+    },
+    "A right click opens the menu. During a call, a click opens the island." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Rechtsklick öffnet das Menü. Während eines Anrufs öffnet ein Klick die Insel."
+          }
+        }
+      }
+    },
+    "A sentence in the language you speak." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Satz in der Sprache, die du sprichst."
+          }
+        }
+      }
+    },
+    "A tap when your turn has been handed over, a soft snap now and then while the chat works, and a tick when something you point at is captured. Ringing and the sounds for a call starting and ending always play." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tippen, wenn du das Wort übergeben hast, ab und zu ein leises Schnipsen, während der Chat arbeitet, und ein Ticken, wenn etwas erfasst wird, auf das du zeigst. Das Klingeln und die Töne für Beginn und Ende eines Anrufs sind immer zu hören."
+          }
+        }
+      }
+    },
+    "A voice picked here is used for its language instead of the system voice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine hier gewählte Stimme wird für ihre Sprache anstelle der Systemstimme verwendet."
+          }
+        }
+      }
+    },
+    "About Daydream %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über Daydream %@"
+          }
+        }
+      }
+    },
+    "Accept" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annehmen"
+          }
+        }
+      }
+    },
+    "Adds Daydream to the %@ app's connectors." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt Daydream den Konnektoren der App %@ hinzu."
+          }
+        }
+      }
+    },
+    "Adds Daydream with Claude Code's own command." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt Daydream mit dem eigenen Befehl von Claude Code hinzu."
+          }
+        }
+      }
+    },
+    "Adds an entry to %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt %@ einen Eintrag hinzu."
+          }
+        }
+      }
+    },
+    "All assistants" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Assistenten"
+          }
+        }
+      }
+    },
+    "Allow Camera" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera erlauben"
+          }
+        }
+      }
+    },
+    "Allow Microphone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon erlauben"
+          }
+        }
+      }
+    },
+    "Allowed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaubt"
+          }
+        }
+      }
+    },
+    "Allow…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlauben …"
+          }
+        }
+      }
+    },
+    "Any assistant that speaks MCP over HTTP can connect to this address. Its last part is a secret that lets an assistant in: only programs on this Mac that know it are answered, so don't share it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Assistent, der MCP über HTTP spricht, kann sich mit dieser Adresse verbinden. Ihr letzter Teil ist ein Geheimnis, das einen Assistenten hereinlässt: Nur Programme auf diesem Mac, die es kennen, bekommen eine Antwort. Gib es also nicht weiter."
+          }
+        }
+      }
+    },
+    "Asks whom to call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragt, wen du anrufst"
+          }
+        }
+      }
+    },
+    "Assistants" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assistenten"
+          }
+        }
+      }
+    },
+    "Assistants can't connect: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assistenten können sich nicht verbinden: %@"
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch"
+          }
+        }
+      }
+    },
+    "Building…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baut …"
+          }
+        }
+      }
+    },
+    "Call %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ anrufen"
+          }
+        }
+      }
+    },
+    "Call Transcripts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesprächsprotokolle"
+          }
+        }
+      }
+    },
+    "Calling %@…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird angerufen …"
+          }
+        }
+      }
+    },
+    "Call…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anrufen …"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera"
+          }
+        }
+      }
+    },
+    "Camera & Screen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera & Bildschirm"
+          }
+        }
+      }
+    },
+    "Camera access is off for Daydream." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Kamerazugriff ist für Daydream ausgeschaltet."
+          }
+        }
+      }
+    },
+    "Camera on when a call starts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera zu Beginn eines Anrufs ein"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        }
+      }
+    },
+    "Cancel Call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anruf abbrechen"
+          }
+        }
+      }
+    },
+    "Cancel call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anruf abbrechen"
+          }
+        }
+      }
+    },
+    "Chats You Can Call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chats, die du anrufen kannst"
+          }
+        }
+      }
+    },
+    "Check for Updates" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Updates suchen"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Updates suchen …"
+          }
+        }
+      }
+    },
+    "Choose camera" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera wählen"
+          }
+        }
+      }
+    },
+    "Claude Code reported an error (%d)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hat einen Fehler gemeldet (%d)."
+          }
+        }
+      }
+    },
+    "Claude Code wasn't found." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code wurde nicht gefunden."
+          }
+        }
+      }
+    },
+    "Clicking the menu bar icon" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klick auf das Menüleistensymbol"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        }
+      }
+    },
+    "Close the welcome" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einführung schließen"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden"
+          }
+        }
+      }
+    },
+    "Connect %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verbinden"
+          }
+        }
+      }
+    },
+    "Connect %@ to Daydream?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mit Daydream verbinden?"
+          }
+        }
+      }
+    },
+    "Connect an assistant first" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinde zuerst einen Assistenten"
+          }
+        }
+      }
+    },
+    "Connect the assistant you work with. It hears the call and does the work." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinde den Assistenten, mit dem du arbeitest. Er hört beim Anruf zu und erledigt die Arbeit."
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden"
+          }
+        }
+      }
+    },
+    "Connected through %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden über %@."
+          }
+        }
+      }
+    },
+    "Connected under an old address that Daydream no longer answers. Reconnect to keep calling it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter einer alten Adresse verbunden, auf die Daydream nicht mehr antwortet. Verbinde neu, damit du weiter anrufen kannst."
+          }
+        }
+      }
+    },
+    "Connected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden."
+          }
+        }
+      }
+    },
+    "Connected. Quit and reopen %@; Daydream then appears under Connectors." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden. Beende %@ und öffne es wieder; Daydream erscheint dann unter „Konnektoren“."
+          }
+        }
+      }
+    },
+    "Connected. Restart %@ to use it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden. Starte %@ neu, um es zu nutzen."
+          }
+        }
+      }
+    },
+    "Connected. Start a new session to use it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden. Starte eine neue Sitzung, um es zu nutzen."
+          }
+        }
+      }
+    },
+    "Connected. Switch it on per chat under Connectors." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden. Schalte es pro Chat unter „Konnektoren“ ein."
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird verbunden …"
+          }
+        }
+      }
+    },
+    "Connection point" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindungspunkt"
+          }
+        }
+      }
+    },
+    "Connect…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden …"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert"
+          }
+        }
+      }
+    },
+    "Copied. Paste it in %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert. Füge es hier ein: %@."
+          }
+        }
+      }
+    },
+    "Copy Address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse kopieren"
+          }
+        }
+      }
+    },
+    "Copy Command for Claude Code" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehl für Claude Code kopieren"
+          }
+        }
+      }
+    },
+    "Copy Entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag kopieren"
+          }
+        }
+      }
+    },
+    "Daydream %@ is ready" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream %@ ist da"
+          }
+        }
+      }
+    },
+    "Daydream Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream-Einstellungen"
+          }
+        }
+      }
+    },
+    "Daydream asks before it changes anything." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream fragt, bevor es etwas ändert."
+          }
+        }
+      }
+    },
+    "Daydream couldn't be moved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream konnte nicht bewegt werden"
+          }
+        }
+      }
+    },
+    "Daydream didn't find an assistant on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream hat auf diesem Mac keinen Assistenten gefunden."
+          }
+        }
+      }
+    },
+    "Daydream is ready to use" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream ist bereit"
+          }
+        }
+      }
+    },
+    "Daydream is running from a place where it is easily moved or deleted, and the assistants you connect would lose it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream läuft von einem Ort aus, an dem es leicht verschoben oder gelöscht wird – und die Assistenten, die du verbindest, würden es verlieren."
+          }
+        }
+      }
+    },
+    "Daydream is running from its disk image. It will stop working once the image is ejected, and the assistants you connect would lose it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream läuft aus seinem Disk-Image. Sobald das Image ausgeworfen wird, funktioniert es nicht mehr, und die Assistenten, die du verbindest, würden es verlieren."
+          }
+        }
+      }
+    },
+    "Daydream talks to the AI assistant you work with. Connect one, then tell a chat to wait for your call." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream spricht mit dem KI-Assistenten, mit dem du arbeitest. Verbinde einen und sag dann einem Chat, dass er auf deinen Anruf warten soll."
+          }
+        }
+      }
+    },
+    "Daydream will add an entry named “daydream” to %@. Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream fügt %@ einen Eintrag namens „daydream“ hinzu. Deine anderen Einträge bleiben erhalten, und eine Kopie der Datei, wie sie vor der Änderung durch Daydream war, wird daneben aufbewahrt."
+          }
+        }
+      }
+    },
+    "Daydream will add itself to %@, so that %@ can start it. Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it. %@ picks it up the next time it is opened." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream trägt sich in %1$@ ein, damit %2$@ es starten kann. Deine anderen Einträge bleiben erhalten, und eine Kopie der Datei, wie sie vor der Änderung durch Daydream war, wird daneben aufbewahrt. %3$@ übernimmt das beim nächsten Öffnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Daydream will add itself to %1$@, so that %2$@ can start it. Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it. %3$@ picks it up the next time it is opened."
+          }
+        }
+      }
+    },
+    "Daydream will run Claude Code's own command to add itself as a connection for all your projects:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream führt den eigenen Befehl von Claude Code aus, um sich als Verbindung für alle deine Projekte hinzuzufügen:"
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ablehnen"
+          }
+        }
+      }
+    },
+    "Diagnostics Log" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnoseprotokoll"
+          }
+        }
+      }
+    },
+    "Don't Ask Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr fragen"
+          }
+        }
+      }
+    },
+    "Don't Call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht anrufen"
+          }
+        }
+      }
+    },
+    "Don't call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht anrufen"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        }
+      }
+    },
+    "English voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Englische Stimme"
+          }
+        }
+      }
+    },
+    "Enhanced" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweitert"
+          }
+        }
+      }
+    },
+    "First, your voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuerst deine Stimme"
+          }
+        }
+      }
+    },
+    "Free to download in System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostenlos in den Systemeinstellungen erhältlich."
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allgemein"
+          }
+        }
+      }
+    },
+    "German voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deutsche Stimme"
+          }
+        }
+      }
+    },
+    "Get Started" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los geht’s"
+          }
+        }
+      }
+    },
+    "Get Voices…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmen laden …"
+          }
+        }
+      }
+    },
+    "Get a better voice for your calls" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hol dir eine bessere Stimme für deine Anrufe"
+          }
+        }
+      }
+    },
+    "Hang Up" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auflegen"
+          }
+        }
+      }
+    },
+    "Hear it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anhören"
+          }
+        }
+      }
+    },
+    "Hello." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hallo."
+          }
+        }
+      }
+    },
+    "How Daydream listens to you, and how it starts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie Daydream dir zuhört und wie es startet."
+          }
+        }
+      }
+    },
+    "I didn't find an assistant on this Mac. You can connect one any time in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich habe auf diesem Mac keinen Assistenten gefunden. Du kannst jederzeit in den Einstellungen einen verbinden."
+          }
+        }
+      }
+    },
+    "I listen while we are on a call. What you say is turned into text here on your Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich höre zu, während wir telefonieren. Was du sagst, wird hier auf deinem Mac zu Text."
+          }
+        }
+      }
+    },
+    "I live in the menu bar. Click my icon to call — or try it right now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich wohne in der Menüleiste. Klick auf mein Symbol, um anzurufen – oder probier es gleich aus."
+          }
+        }
+      }
+    },
+    "I speak" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich spreche"
+          }
+        }
+      }
+    },
+    "I'm Daydream. Call your AI assistant and talk things through: show it a sketch, get an honest second opinion, hand it a task." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich bin Daydream. Ruf deinen KI-Assistenten an und sprich Dinge durch: Zeig ihm eine Skizze, hol dir eine ehrliche zweite Meinung, gib ihm eine Aufgabe."
+          }
+        }
+      }
+    },
+    "In the chat you want to talk to, say “wait for my call”. It then shows up here, and what you say on the call reaches it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag in dem Chat, mit dem du sprechen willst: „Warte auf meinen Anruf“. Dann erscheint er hier, und was du im Anruf sagst, kommt bei ihm an."
+          }
+        }
+      }
+    },
+    "Install…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installieren …"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später"
+          }
+        }
+      }
+    },
+    "Leave call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auflegen"
+          }
+        }
+      }
+    },
+    "Let me interrupt" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterbrechen erlauben"
+          }
+        }
+      }
+    },
+    "Listening" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hört zu"
+          }
+        }
+      }
+    },
+    "Looks straight down at the desk in front of your MacBook, for sketches on paper." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blickt von oben auf den Tisch vor deinem MacBook – für Skizzen auf Papier."
+          }
+        }
+      }
+    },
+    "Microphone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon"
+          }
+        }
+      }
+    },
+    "Microphone Mode…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofonmodus …"
+          }
+        }
+      }
+    },
+    "Microphone access is off. Allow Daydream in System Settings → Privacy & Security → Microphone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mikrofonzugriff ist ausgeschaltet. Erlaube ihn Daydream unter Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon."
+          }
+        }
+      }
+    },
+    "Missed call from %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verpasster Anruf von %@"
+          }
+        }
+      }
+    },
+    "More about %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr zu „%@“"
+          }
+        }
+      }
+    },
+    "More natural voices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natürlichere Stimmen"
+          }
+        }
+      }
+    },
+    "Move Daydream to your Applications folder?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream in den Ordner „Programme“ bewegen?"
+          }
+        }
+      }
+    },
+    "Move to Applications" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Programme“ bewegen"
+          }
+        }
+      }
+    },
+    "Mute" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummschalten"
+          }
+        }
+      }
+    },
+    "Muted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummgeschaltet"
+          }
+        }
+      }
+    },
+    "No chat is waiting for a call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Chat wartet auf einen Anruf"
+          }
+        }
+      }
+    },
+    "No chat is waiting for your call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Chat wartet auf deinen Anruf"
+          }
+        }
+      }
+    },
+    "No microphone available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Mikrofon verfügbar."
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht jetzt"
+          }
+        }
+      }
+    },
+    "Not now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht jetzt"
+          }
+        }
+      }
+    },
+    "On a call with %@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Gespräch mit %1$@: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On a call with %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "On this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac"
+          }
+        }
+      }
+    },
+    "On-device transcription doesn't support %@ on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Transkription auf diesem Mac unterstützt %@ nicht."
+          }
+        }
+      }
+    },
+    "One picture when you say “here” while using the mouse." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Bild, wenn du beim Arbeiten mit der Maus „hier“ sagst."
+          }
+        }
+      }
+    },
+    "Open Daydream's settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen von Daydream öffnen"
+          }
+        }
+      }
+    },
+    "Open Settings…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen öffnen …"
+          }
+        }
+      }
+    },
+    "Open System Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systemeinstellungen öffnen"
+          }
+        }
+      }
+    },
+    "Open at login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Anmelden öffnen"
+          }
+        }
+      }
+    },
+    "Open the call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anruf öffnen"
+          }
+        }
+      }
+    },
+    "Opens the menu" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Menü"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        }
+      }
+    },
+    "Permissions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berechtigungen"
+          }
+        }
+      }
+    },
+    "Play Sample" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hörprobe abspielen"
+          }
+        }
+      }
+    },
+    "Play small sounds" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleine Töne abspielen"
+          }
+        }
+      }
+    },
+    "Prefer Desk View" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreibtischansicht bevorzugen"
+          }
+        }
+      }
+    },
+    "Premium" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premium"
+          }
+        }
+      }
+    },
+    "Privacy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz"
+          }
+        }
+      }
+    },
+    "Quick Setup" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnelleinrichtung"
+          }
+        }
+      }
+    },
+    "Quit Daydream" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream beenden"
+          }
+        }
+      }
+    },
+    "Reading…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest …"
+          }
+        }
+      }
+    },
+    "Recognised on this Mac, one language at a time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird auf diesem Mac erkannt, jeweils eine Sprache."
+          }
+        }
+      }
+    },
+    "Reconnecting…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird neu verbunden …"
+          }
+        }
+      }
+    },
+    "Reconnect…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu verbinden …"
+          }
+        }
+      }
+    },
+    "Screen Recording" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirmaufnahme"
+          }
+        }
+      }
+    },
+    "Searching…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sucht …"
+          }
+        }
+      }
+    },
+    "Set up in %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichtung unter %@."
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen …"
+          }
+        }
+      }
+    },
+    "Share Screen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirm teilen"
+          }
+        }
+      }
+    },
+    "Share Screen When Pointing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirm beim Zeigen teilen"
+          }
+        }
+      }
+    },
+    "Share my screen when I point" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirm teilen, wenn ich zeige"
+          }
+        }
+      }
+    },
+    "Sketches and paper" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skizzen und Papier"
+          }
+        }
+      }
+    },
+    "Skip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringen"
+          }
+        }
+      }
+    },
+    "Speech is recognised on this Mac. What you say and show on a call goes only to the chat you called, and what it writes back is read out by your Mac. Transcripts are kept on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache wird auf diesem Mac erkannt. Was du in einem Anruf sagst und zeigst, geht nur an den Chat, den du angerufen hast, und was er zurückschreibt, liest dein Mac vor. Gesprächsprotokolle bleiben auf diesem Mac."
+          }
+        }
+      }
+    },
+    "Step %lld of %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schritt %1$lld von %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Stop sharing the screen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirm nicht mehr teilen"
+          }
+        }
+      }
+    },
+    "System Settings → Accessibility → Spoken Content. Apps can't pick Siri voices by name, so Daydream asks for this one instead." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systemeinstellungen → Bedienungshilfen → Gesprochene Inhalte. Apps können Siri-Stimmen nicht beim Namen wählen, deshalb fragt Daydream stattdessen nach dieser."
+          }
+        }
+      }
+    },
+    "Talk it through with your AI assistant." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprich es mit deinem KI-Assistenten durch."
+          }
+        }
+      }
+    },
+    "Tell a chat “wait for my call”, or pick “Wait for my call” where your assistant lists Daydream's prompts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag einem Chat „Warte auf meinen Anruf“ oder wähle „Wait for my call“ dort, wo dein Assistent die Prompts von Daydream auflistet."
+          }
+        }
+      }
+    },
+    "The assistants you can call, and how they reach Daydream." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Assistenten, die du anrufen kannst, und wie sie Daydream erreichen."
+          }
+        }
+      }
+    },
+    "The camera is switched off for Daydream. You can allow it in System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kamera ist für Daydream ausgeschaltet. Du kannst sie in den Systemeinstellungen erlauben."
+          }
+        }
+      }
+    },
+    "The connection point could not be opened" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Verbindungspunkt konnte nicht geöffnet werden"
+          }
+        }
+      }
+    },
+    "The entry:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Eintrag:"
+          }
+        }
+      }
+    },
+    "The microphone is switched off for Daydream. You can allow it in System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Mikrofon ist für Daydream ausgeschaltet. Du kannst es in den Systemeinstellungen erlauben."
+          }
+        }
+      }
+    },
+    "The one chosen for Spoken Content, Siri voices included." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die für „Gesprochene Inhalte“ gewählte, auch eine Siri-Stimme."
+          }
+        }
+      }
+    },
+    "The speech model couldn't be prepared." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachmodell konnte nicht vorbereitet werden."
+          }
+        }
+      }
+    },
+    "The voice in use is one of the small built-in ones." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die verwendete Stimme ist eine der kleinen eingebauten."
+          }
+        }
+      }
+    },
+    "The voice stops as soon as it hears you." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme verstummt, sobald sie dich hört."
+          }
+        }
+      }
+    },
+    "The voice that reads out what the chat writes back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme, die vorliest, was der Chat zurückschreibt."
+          }
+        }
+      }
+    },
+    "Thinking it through…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denkt darüber nach …"
+          }
+        }
+      }
+    },
+    "Thinking…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denkt nach …"
+          }
+        }
+      }
+    },
+    "To hear you during a call." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um dich während eines Anrufs zu hören."
+          }
+        }
+      }
+    },
+    "To see sketches and what you point at." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um Skizzen zu sehen und worauf du zeigst."
+          }
+        }
+      }
+    },
+    "To see what your cursor points at." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um zu sehen, worauf dein Zeiger zeigt."
+          }
+        }
+      }
+    },
+    "Try a Call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anruf ausprobieren"
+          }
+        }
+      }
+    },
+    "Turn the camera off" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera ausschalten"
+          }
+        }
+      }
+    },
+    "Turn this off in a noisy room, where other voices would cut it off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte das in einem lauten Raum aus, wo andere Stimmen sie unterbrechen würden."
+          }
+        }
+      }
+    },
+    "Unmute" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummschaltung aufheben"
+          }
+        }
+      }
+    },
+    "Use my Mac's system voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systemstimme meines Macs verwenden"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        }
+      }
+    },
+    "Voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme"
+          }
+        }
+      }
+    },
+    "Waiting for your call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartet auf deinen Anruf"
+          }
+        }
+      }
+    },
+    "Welcome Guide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einführung"
+          }
+        }
+      }
+    },
+    "Welcome…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einführung …"
+          }
+        }
+      }
+    },
+    "What Daydream may see when you point at something." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was Daydream sehen darf, wenn du auf etwas zeigst."
+          }
+        }
+      }
+    },
+    "When you choose Call, Daydream asks which waiting chat you mean. That chat is who answers: what it writes is read out to you as it wrote it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du „Anrufen“ wählst, fragt Daydream, welchen wartenden Chat du meinst. Dieser Chat ist es, der antwortet: Was er schreibt, wird dir so vorgelesen, wie er es geschrieben hat."
+          }
+        }
+      }
+    },
+    "When you say “here” or “hier” while using the mouse, one picture of the screen is taken, with the cursor circled. Nothing is recorded continuously." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du beim Arbeiten mit der Maus „hier“ oder „here“ sagst, wird ein Bild des Bildschirms aufgenommen, mit eingekreistem Zeiger. Fortlaufend aufgezeichnet wird nichts."
+          }
+        }
+      }
+    },
+    "When your turn is heard, and while the chat works." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn dein Beitrag gehört wurde und während der Chat arbeitet."
+          }
+        }
+      }
+    },
+    "Who do you want to call?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wen möchtest du anrufen?"
+          }
+        }
+      }
+    },
+    "Who is on the other end?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer ist am anderen Ende?"
+          }
+        }
+      }
+    },
+    "With the camera I see what you draw and point at — only while we are on a call." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit der Kamera sehe ich, was du zeichnest und worauf du zeigst – nur während wir telefonieren."
+          }
+        }
+      }
+    },
+    "Working on it…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arbeitet daran …"
+          }
+        }
+      }
+    },
+    "You can drag it into Applications yourself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es selbst in „Programme“ ziehen."
+          }
+        }
+      }
+    },
+    "You're set." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles bereit."
+          }
+        }
+      }
+    },
+    "You: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du: %@"
+          }
+        }
+      }
+    },
+    "Your camera" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kamera"
+          }
+        }
+      }
+    },
+    "macOS includes far more natural voices as a free download. Daydream uses the best one installed, automatically.\n\n1. Open System Settings → Accessibility → Spoken Content.\n2. Click the System Voice menu and choose Manage Voices…\n3. Under German and English, download a voice marked Premium (or Enhanced) — for example Anna or Petra for German, Ava or Zoe for English.\n\nOr choose a Siri voice as the System Voice there. Daydream then speaks with it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS bietet weit natürlichere Stimmen als kostenlosen Download. Daydream verwendet automatisch die beste installierte.\n\n1. Öffne Systemeinstellungen → Bedienungshilfen → Gesprochene Inhalte.\n2. Klicke auf das Menü „Systemstimme“ und wähle „Stimmen verwalten …“.\n3. Lade unter Deutsch und Englisch eine Stimme mit der Kennzeichnung Premium (oder Erweitert) – zum Beispiel Anna oder Petra für Deutsch, Ava oder Zoe für Englisch.\n\nOder wähle dort eine Siri-Stimme als Systemstimme. Daydream spricht dann mit ihr."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

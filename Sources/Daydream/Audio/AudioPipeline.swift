@@ -10,10 +10,10 @@ enum CallError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .microphoneDenied: "Microphone access is off. Allow Daydream in System Settings → Privacy & Security → Microphone."
-        case .noMicrophone: "No microphone available."
-        case .languageUnsupported(let language): "On-device transcription doesn't support \(language) on this Mac."
-        case .noAudioFormat: "The speech model couldn't be prepared."
+        case .microphoneDenied: String(localized: "Microphone access is off. Allow Daydream in System Settings → Privacy & Security → Microphone.")
+        case .noMicrophone: String(localized: "No microphone available.")
+        case .languageUnsupported(let language): String(localized: "On-device transcription doesn't support \(language) on this Mac.")
+        case .noAudioFormat: String(localized: "The speech model couldn't be prepared.")
         }
     }
 }
@@ -828,13 +828,14 @@ final class AudioPipeline {
     }
 
     static func label(for voice: AVSpeechSynthesisVoice) -> String {
-        let quality = switch voice.quality {
-        case .premium: " (Premium)"
-        case .enhanced: " (Enhanced)"
-        default: ""
+        // The words macOS uses for the downloadable voices in Spoken Content.
+        let quality: String? = switch voice.quality {
+        case .premium: String(localized: "Premium")
+        case .enhanced: String(localized: "Enhanced")
+        default: nil
         }
         let region = Locale.current.localizedString(forRegionCode: Locale(identifier: voice.language).region?.identifier ?? "") ?? voice.language
-        return "\(voice.name)\(quality) — \(region)"
+        return quality.map { "\(voice.name) (\($0)) — \(region)" } ?? "\(voice.name) — \(region)"
     }
 
     /// Plays a short sample outside of a call, so a voice can be judged before choosing it.

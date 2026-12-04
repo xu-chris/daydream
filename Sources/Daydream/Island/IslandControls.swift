@@ -10,14 +10,14 @@ import SwiftUI
 /// hover and pointer handling again.
 struct IslandButton<Outline: Shape, Label: View>: View {
     private let outline: Outline
-    private let help: String
+    private let help: LocalizedStringKey?
     private let action: () -> Void
     private let label: Label
 
     /// - Parameters:
     ///   - outline: the control's shape: what lights up, and what can be clicked.
     ///   - help: what it does, for the tooltip and for VoiceOver.
-    init(_ outline: Outline, help: String = "", action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+    init(_ outline: Outline, help: LocalizedStringKey? = nil, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.outline = outline
         self.help = help
         self.action = action
@@ -29,7 +29,7 @@ struct IslandButton<Outline: Shape, Label: View>: View {
             label.islandHover(outline)
         }
         .buttonStyle(PressFeedback())
-        .help(help)
+        .help(help.map { Text($0) } ?? Text(verbatim: ""))
     }
 }
 
@@ -132,7 +132,7 @@ enum BackgroundPointer {
 /// A softly squared control: the whole tile is the target.
 struct TileButton: View {
     var symbol: String
-    var label: String
+    var label: LocalizedStringKey
     /// Lighter grey when the feature is on, darker when off.
     var on = true
     /// A fixed colour for the controls that end or take a call: red to leave or decline, green to accept.
@@ -171,7 +171,7 @@ struct TileButton: View {
 struct PillButton: View {
     enum Size { case small, regular }
 
-    var title: String
+    var title: LocalizedStringKey
     var fill: Color
     var size = Size.small
     var action: () -> Void
@@ -196,7 +196,7 @@ struct StripButton: View {
     var fill: Color?
     /// The call-ending control is a capsule and a little wider; the rest are small squares.
     var wide = false
-    var help: String
+    var help: LocalizedStringKey
     var action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

@@ -157,17 +157,17 @@ struct CallStatus: View {
         }
         .help(call.muted ? "Muted" : activityLabel)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("On a call with \(call.peerName): \(activityLabel)")
+        .accessibilityLabel(Text("On a call with \(call.peerName): \(Text(activityLabel))"))
     }
 
-    private var activityLabel: String {
-        if call.claudeSpeaking { return call.peerName }
+    private var activityLabel: LocalizedStringKey {
+        if call.claudeSpeaking { return .verbatim(call.peerName) }
         if call.userTalking { return "Listening" }
         if call.thinking { return "Thinking…" }
         if let activity = call.agentActivity {
-            return call.agentActivityLabel.isEmpty ? activity.rawValue.capitalized + "…" : call.agentActivityLabel
+            return call.agentActivityLabel.isEmpty ? activity.label : .verbatim(call.agentActivityLabel)
         }
-        return call.peerName
+        return .verbatim(call.peerName)
     }
 
     @ViewBuilder

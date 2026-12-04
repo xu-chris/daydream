@@ -23,8 +23,8 @@ struct ChatChooser: View {
                 let rows = VStack(spacing: NotchModel.chooserRowSpacing) {
                     ForEach(chats) { chat in
                         ChooserRow(symbol: "bubble.left.and.text.bubble.right.fill",
-                                   title: chat.name.isEmpty ? chat.client : chat.name,
-                                   detail: chat.name.isEmpty ? "Waiting for your call" : chat.client) { call.choose(chat: chat.id) }
+                                   title: .verbatim(chat.name.isEmpty ? chat.client : chat.name),
+                                   detail: chat.name.isEmpty ? "Waiting for your call" : .verbatim(chat.client)) { call.choose(chat: chat.id) }
                     }
                 }
                 if chats.count > CallChoice.visibleChats {
@@ -43,7 +43,7 @@ struct ChatChooser: View {
                     .frame(height: 40, alignment: .top)
                 VStack(spacing: NotchModel.chooserRowSpacing) {
                     ForEach(model.assistantsToConnect(for: call)) { client in
-                        ChooserRow(symbol: client.symbol, title: client.name, detail: "On this Mac", trailing: .label("Connect")) {
+                        ChooserRow(symbol: client.symbol, title: .verbatim(client.name), detail: "On this Mac", trailing: .connect) {
                             call.cancelChoosing()
                             Task { await setup.act(on: client) }
                         }
@@ -60,27 +60,27 @@ struct ChatChooser: View {
         .onAppear { setup.refresh() }
     }
 
-    private func hint(_ text: String) -> some View {
+    private func hint(_ text: LocalizedStringKey) -> some View {
         IslandNote(text: text).padding(.horizontal, 4)
     }
 }
 
 struct ChooserRow: View {
     var symbol: String
-    var title: String
-    var detail: String
-    /// What the row does, shown at its end: place a call, or something named.
-    enum Trailing { case call, label(String), symbol(String) }
+    var title: LocalizedStringKey
+    var detail: LocalizedStringKey
+    /// What the row does, shown at its end: place a call, connect an assistant, or open something.
+    enum Trailing { case call, connect, symbol(String) }
     var trailing = Trailing.call
     /// The fallback choice sits back a little from the chats.
     var quiet = false
     var action: () -> Void
 
-    private var accessibilityTitle: String {
+    private var accessibilityTitle: Text {
         switch trailing {
-        case .call: "Call \(title)"
-        case .label(let verb): "\(verb) \(title)"
-        case .symbol: title
+        case .call: Text("Call \(Text(title))")
+        case .connect: Text("Connect \(Text(title))")
+        case .symbol: Text(title)
         }
     }
 
@@ -103,8 +103,8 @@ struct ChooserRow: View {
                         .foregroundStyle(.white)
                         .frame(width: 30, height: 22)
                         .background(Theme.accept.opacity(quiet ? 0.55 : 1), in: Capsule())
-                case .label(let text):
-                    Text(text)
+                case .connect:
+                    Text("Connect")
                         .font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 10)
                         .frame(height: 22)

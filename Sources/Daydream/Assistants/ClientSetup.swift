@@ -182,21 +182,25 @@ final class ClientSetup {
 
         let alert = NSAlert()
         alert.icon = AppIcon.image
-        alert.messageText = "Connect \(client.name) to Daydream?"
+        alert.messageText = String(localized: "Connect \(client.name) to Daydream?")
+        // What Daydream will write is shown as it is; only the words around it are translated.
         switch client.method {
         case .claudeCLI:
-            alert.informativeText = "Daydream will run Claude Code's own command to add itself as a connection for all your projects:\n\nclaude mcp add --transport http --scope user daydream \(url)"
+            alert.informativeText = String(localized: "Daydream will run Claude Code's own command to add itself as a connection for all your projects:")
+                + "\n\nclaude mcp add --transport http --scope user daydream \(url)"
         case .program(let path):
-            alert.informativeText = "Daydream will add itself to \(path), so that \(client.name) can start it. Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it. \(client.name) picks it up the next time it is opened.\n\nThe entry:\n\"daydream\": { \"command\": \"\(Self.program)\", \"args\": [\"\(StdioBridge.argument)\"] }"
+            alert.informativeText = Self.explaining(
+                String(localized: "Daydream will add itself to \(path), so that \(client.name) can start it. Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it. \(client.name) picks it up the next time it is opened."),
+                entry: "\"daydream\": { \"command\": \"\(Self.program)\", \"args\": [\"\(StdioBridge.argument)\"] }")
         case .toml(let path):
-            alert.informativeText = "Daydream will add an entry named “daydream” to \(path). Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it.\n\nThe entry:\n[mcp_servers.daydream]\nurl = \"\(url)\""
+            alert.informativeText = Self.explaining(Self.addingEntry(to: path), entry: "[mcp_servers.daydream]\nurl = \"\(url)\"")
         case .json(let path, let shape):
-            alert.informativeText = "Daydream will add an entry named “daydream” to \(path). Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it.\n\nThe entry:\n\(ClientConfig.snippet(url: url, shape: shape))"
+            alert.informativeText = Self.explaining(Self.addingEntry(to: path), entry: ClientConfig.snippet(url: url, shape: shape))
         default:
             break
         }
-        alert.addButton(withTitle: "Connect")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Connect"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
@@ -220,7 +224,7 @@ final class ClientSetup {
                 do {
                     updated = try ClientConfig.json(settingCommand: Self.program, arguments: [StdioBridge.argument], in: try? Data(contentsOf: file))
                 } catch {
-                    throw Failure(errorDescription: "\(path) has a form Daydream won't rewrite, so it was left as it is.")
+                    throw Failure(errorDescription: String(localized: "\(path) has a form Daydream won't rewrite, so it was left as it is."))
                 }
                 if let updated { try replace(file, with: updated) }
             case .json(let path, let shape):
@@ -232,7 +236,7 @@ final class ClientSetup {
                     // Typically a file with comments, which plain JSON tools can't rewrite safely.
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(ClientConfig.snippet(url: url, shape: shape), forType: .string)
-                    throw Failure(errorDescription: "\(path) has comments or a form Daydream won't rewrite, so it was left as it is. The entry is on the clipboard for you to paste in.")
+                    throw Failure(errorDescription: String(localized: "\(path) has comments or a form Daydream won't rewrite, so it was left as it is. The entry is on the clipboard for you to paste in."))
                 }
                 if let updated {
                     try replace(file, with: updated)
@@ -253,8 +257,17 @@ final class ClientSetup {
         var errorDescription: String?
     }
 
+    private static func addingEntry(to path: String) -> String {
+        String(localized: "Daydream will add an entry named “daydream” to \(path). Your other entries are kept, and a copy of the file as it was before Daydream changed it is kept next to it.")
+    }
+
+    /// What the confirmation says: the change in words, then the entry exactly as it will be written.
+    private static func explaining(_ prose: String, entry: String) -> String {
+        prose + "\n\n" + String(localized: "The entry:") + "\n" + entry
+    }
+
     private func runClaudeCLI(_ arguments: [String]) async throws {
-        guard let executable = ClaudeCLI.find() else { throw Failure(errorDescription: "Claude Code wasn't found.") }
+        guard let executable = ClaudeCLI.find() else { throw Failure(errorDescription: String(localized: "Claude Code wasn't found.")) }
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -275,7 +288,7 @@ final class ClientSetup {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         // "Already exists" is success as far as the user is concerned.
         if said.localizedCaseInsensitiveContains("already") { return }
-        throw Failure(errorDescription: said.isEmpty ? "Claude Code reported an error (\(status))." : said)
+        throw Failure(errorDescription: said.isEmpty ? String(localized: "Claude Code reported an error (\(status)).") : said)
     }
 
     /// Writes an assistant's configuration file, keeping a copy of the old one. These files can
@@ -389,21 +402,24 @@ struct ClientSetupList: View {
 
     private func detail(_ client: ClientSetup.Client, _ status: ClientSetup.Status) -> String {
         if let problem = setup.problem[client.id] { return problem }
-        if status == .outdated { return "Connected under an old address that Daydream no longer answers. Reconnect to keep calling it." }
+        if status == .outdated { return String(localized: "Connected under an old address that Daydream no longer answers. Reconnect to keep calling it.") }
+        let justDone = setup.lastActedOn == client.id
         switch client.method {
         case .paste(_, let place):
-            return setup.lastActedOn == client.id ? "Copied. Paste it in \(place)." : "Set up in \(place)."
+            return justDone ? String(localized: "Copied. Paste it in \(place).") : String(localized: "Set up in \(place).")
         case .claudeCLI:
-            if status == .connected { return setup.lastActedOn == client.id ? "Connected. Start a new session to use it." : "Connected." }
-            return "Adds Daydream with Claude Code's own command."
+            if status == .connected { return justDone ? String(localized: "Connected. Start a new session to use it.") : String(localized: "Connected.") }
+            return String(localized: "Adds Daydream with Claude Code's own command.")
         case .program:
             if status == .connected {
-                return setup.lastActedOn == client.id ? "Connected. Quit and reopen \(client.name); Daydream then appears under Connectors." : "Connected. Switch it on per chat under Connectors."
+                return justDone
+                    ? String(localized: "Connected. Quit and reopen \(client.name); Daydream then appears under Connectors.")
+                    : String(localized: "Connected. Switch it on per chat under Connectors.")
             }
-            return "Adds Daydream to the \(client.name) app's connectors."
+            return String(localized: "Adds Daydream to the \(client.name) app's connectors.")
         case .toml(let path), .json(let path, _):
-            if status == .connected { return setup.lastActedOn == client.id ? "Connected. Restart \(client.name) to use it." : "Connected through \(path)." }
-            return "Adds an entry to \(path)."
+            if status == .connected { return justDone ? String(localized: "Connected. Restart \(client.name) to use it.") : String(localized: "Connected through \(path).") }
+            return String(localized: "Adds an entry to \(path).")
         }
     }
 }

@@ -12,7 +12,7 @@ struct SettingsView: View {
         case general, voice, showing, assistants
         var id: String { rawValue }
 
-        var title: String {
+        var title: LocalizedStringKey {
             switch self {
             case .general: "General"
             case .voice: "Voice"
@@ -111,7 +111,7 @@ struct SettingsView: View {
                     .resizable()
                     .frame(width: 40, height: 40)
                 HStack(spacing: 4) {
-                    Text("Daydream")
+                    Text(verbatim: "Daydream")
                     Text(AppVersion.short).foregroundStyle(.secondary)
                 }
                 .font(.system(size: 12, weight: .medium))
@@ -166,8 +166,9 @@ private struct GeneralSettings: View {
                 SettingRow(symbol: "character.bubble", title: "I speak", detail: "Recognised on this Mac, one language at a time.",
                            info: "A call that is already on picks up the change when it next connects.") {
                     Picker("I speak", selection: $settings.language) {
-                        Text("Deutsch").tag("de")
-                        Text("English").tag("en")
+                        // Each language by its own name, whichever language the window is in.
+                        Text(verbatim: "Deutsch").tag("de")
+                        Text(verbatim: "English").tag("en")
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -198,7 +199,7 @@ private struct GeneralSettings: View {
             }
 
             Section {
-                SettingRow(symbol: "power", title: "Open at login", detail: launchProblem, detailTint: .red) {
+                SettingRow(symbol: "power", title: "Open at login", detail: launchProblem.map { .verbatim($0) }, detailTint: .red) {
                     Toggle("Open at login", isOn: Binding(
                         get: { launchAtLogin },
                         set: { wanted in
@@ -260,7 +261,7 @@ private struct VoiceSettings: View {
         .formStyle(.grouped)
     }
 
-    private func voicePicker(_ title: String, language: String, selection: Binding<String>) -> some View {
+    private func voicePicker(_ title: LocalizedStringKey, language: String, selection: Binding<String>) -> some View {
         SettingRow(symbol: "text.bubble", title: title) {
             Picker(title, selection: Binding(
                 get: { selection.wrappedValue },
@@ -365,7 +366,7 @@ private struct AssistantSettings: View {
                                  detail: "Tell a chat “wait for my call”, or pick “Wait for my call” where your assistant lists Daydream's prompts.")
                 } else {
                     ForEach(chats) { chat in
-                        SettingLabel(symbol: chat.waiting > 0 ? "phone.badge.waveform" : "ellipsis.bubble", title: chat.title,
+                        SettingLabel(symbol: chat.waiting > 0 ? "phone.badge.waveform" : "ellipsis.bubble", title: .verbatim(chat.title),
                                      detail: chat.waiting > 0 ? "Waiting for your call" : nil)
                     }
                 }
@@ -387,7 +388,7 @@ private struct AssistantSettings: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let error = app.serverError {
                     SettingLabel(symbol: "exclamationmark.triangle", title: "The connection point could not be opened",
-                                 detail: error, detailTint: .red)
+                                 detail: .verbatim(error), detailTint: .red)
                 }
             }
         }

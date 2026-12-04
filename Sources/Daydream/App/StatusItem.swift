@@ -91,7 +91,7 @@ enum SettingsWindow {
             // only repeat the pane's.
             window.titleVisibility = .hidden
             window.titlebarSeparatorStyle = .none
-            window.title = "Daydream Settings"
+            window.title = String(localized: "Daydream Settings")
             window.identifier = NSUserInterfaceItemIdentifier("DaydreamSettings")
             window.isReleasedWhenClosed = false
             window.center()

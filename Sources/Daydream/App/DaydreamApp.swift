@@ -70,8 +70,8 @@ enum VoiceGuide {
     static func present() {
         let alert = NSAlert()
         alert.icon = AppIcon.image
-        alert.messageText = "Get a better voice for your calls"
-        alert.informativeText = """
+        alert.messageText = String(localized: "Get a better voice for your calls")
+        alert.informativeText = String(localized: """
         macOS includes far more natural voices as a free download. Daydream uses the best one installed, automatically.
 
         1. Open System Settings → Accessibility → Spoken Content.
@@ -79,9 +79,9 @@ enum VoiceGuide {
         3. Under German and English, download a voice marked Premium (or Enhanced) — for example Anna or Petra for German, Ava or Zoe for English.
 
         Or choose a Siri voice as the System Voice there. Daydream then speaks with it.
-        """
-        alert.addButton(withTitle: "Open System Settings")
-        alert.addButton(withTitle: "Later")
+        """)
+        alert.addButton(withTitle: String(localized: "Open System Settings"))
+        alert.addButton(withTitle: String(localized: "Later"))
         NSApp.activate()
         if alert.runModal() == .alertFirstButtonReturn,
            let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") {
