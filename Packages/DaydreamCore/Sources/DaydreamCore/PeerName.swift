@@ -13,6 +13,19 @@ public nonisolated enum PeerName {
             .replacingOccurrences(of: "mcp", with: "", options: .caseInsensitive)
             .replacingOccurrences(of: "client", with: "", options: .caseInsensitive)
             .trimmingCharacters(in: .whitespaces)
-        return cleaned.isEmpty ? "Assistant" : String(cleaned.prefix(18)).capitalized
+        return cleaned.isEmpty ? "Assistant" : short(cleaned).capitalized
+    }
+
+    /// At most 18 characters, cut between words so that no word is left half there
+    /// ("local agent mode desktop" → "local agent mode", not "local agent mode d").
+    static func short(_ name: String) -> String {
+        var kept = ""
+        for word in name.split(separator: " ") {
+            let longer = kept.isEmpty ? String(word) : kept + " " + word
+            guard longer.count <= 18 else { break }
+            kept = longer
+        }
+        // A single word longer than that is cut where it has to be.
+        return kept.isEmpty ? String(name.prefix(18)) : kept
     }
 }

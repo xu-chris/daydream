@@ -48,4 +48,9 @@ struct PeerNameTests {
         #expect(result == "Abcdefghijklmnopqr")
         #expect(result.count == 18)
     }
+
+    @Test func `long names of several words lose whole words, never half of one`() {
+        #expect(PeerName.displayName(title: nil, name: "local-agent-mode-desktop") == "Local Agent Mode")
+        #expect(PeerName.displayName(title: nil, name: "very long assistant name") == "Very Long")
+    }
 }

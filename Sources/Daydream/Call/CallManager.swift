@@ -131,6 +131,12 @@ final class CallManager {
     var cameraRunning: Bool { cameraName != nil }
     /// Shown on the island: who asked for the call ("Claude", "Codex", …).
     private(set) var peerName = "Claude"
+    /// Who is calling, as the island names them: the chat's own name when it gave one
+    /// ("Daydream site"), otherwise the assistant ("Claude").
+    var callerName: String {
+        let name = chats.first { $0.id == owner }?.name ?? ""
+        return name.isEmpty ? peerName : name
+    }
     /// Every chat that has listened for calls recently.
     private(set) var chats: [Chat] = []
 

@@ -49,10 +49,12 @@ final class MCPRouter {
 
     // MARK: - JSON-RPC
 
-    /// Which assistant each MCP session belongs to ("Claude", "Codex", …).
+    /// What the client of each MCP session calls itself, as it sent it; the short name the
+    /// island shows ("Claude", "Codex", …) is made from it when needed, so a better way of
+    /// shortening applies to sessions already open.
     /// Kept across launches: a chat keeps its session id when Daydream restarts, and should keep its name.
-    private var clients: [String: String] = UserDefaults.standard.dictionary(forKey: "mcpClients") as? [String: String] ?? [:] {
-        didSet { UserDefaults.standard.set(clients, forKey: "mcpClients") }
+    private var clients: [String: String] = UserDefaults.standard.dictionary(forKey: "mcpClientNames") as? [String: String] ?? [:] {
+        didSet { UserDefaults.standard.set(clients, forKey: "mcpClientNames") }
     }
     /// What one HTTP request gives rise to besides its answer. Kept per request: two requests
     /// can be under way at once, and one must not report the session the other opened.
@@ -62,7 +64,7 @@ final class MCPRouter {
 
     func handle(_ body: Data, session: String?) async -> MCPServer.Reply {
         let exchange = Exchange()
-        let peer = session.flatMap { clients[$0] }
+        let peer = session.flatMap { clients[$0] }.map { PeerName.displayName(title: nil, name: $0) }
         let response = await handle(body, peer: peer, session: session, exchange: exchange)
         return MCPServer.Reply(body: response, newSessionID: exchange.newSession)
     }
@@ -95,7 +97,11 @@ final class MCPRouter {
             let info = params["clientInfo"] as? [String: Any]
             let sessionID = UUID().uuidString
             if clients.count > 200 { clients.removeAll() }
-            clients[sessionID] = PeerName.displayName(title: info?["title"] as? String, name: info?["name"] as? String)
+            let title = info?["title"] as? String, name = info?["name"] as? String
+            // The title is the client's human name; without one, its id has to do.
+            clients[sessionID] = title?.isEmpty == false ? title : name
+            // As sent, for when the short name made from it looks wrong.
+            Diagnostics.note("session opened by \(name ?? "-") (title \(title ?? "-")), shown as \(PeerName.displayName(title: title, name: name))")
             exchange.newSession = sessionID
             let supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
             return success(id: id, result: [

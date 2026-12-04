@@ -129,7 +129,7 @@ struct NotchView: View {
         case .active:
             CallStatus(call: call)
         case .ringing:
-            earLabel(symbol: "phone.fill", color: Theme.accept, text: "\(call.peerName) is calling")
+            earLabel(symbol: "phone.fill", color: Theme.accept, text: "\(call.callerName) is calling")
         case .dialing:
             EarSymbol(symbol: "phone.arrow.up.right.fill", color: Theme.accept, pulsing: true, label: "Calling \(call.peerName)…")
         case .connecting:
