@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import {
   ArrowsClockwise, ChatCircleDots, ChatsCircle, ClosedCaptioning, Cursor, CursorClick, DeviceMobile,
-  DownloadSimple, FileText, FlowArrow, HandPointing, Lightning, LockSimple, Microphone, Notebook, PencilSimple,
-  Phone, PhoneIncoming, Ruler, Screencast, Scribble, Sparkle, SquaresFour, Terminal, Translate, Waveform,
+  DownloadSimple, FileText, FlowArrow, HandPointing, LockSimple, Microphone, Notebook, PencilSimple,
+  Phone, PhoneIncoming, Ruler, Screencast, Scribble, SpeakerHigh, Sparkle, SquaresFour, Terminal, Translate, Waveform,
 } from '@phosphor-icons/react'
 import Hero from './scenes/Hero'
 import CallScene from './scenes/CallScene'
@@ -18,7 +18,7 @@ const ASSISTANTS = ['Claude', 'Claude Code', 'Codex', 'Cursor']
 
 const MORE: { icon: ReactNode; tint: string; title: string; text: string }[] = [
   { icon: <Translate weight="fill" />, tint: '#0a84ff', title: 'German or English', text: 'Hold your calls in either language, whichever you pick in the settings.' },
-  { icon: <Lightning weight="fill" />, tint: '#ff9f0a', title: 'Answers in about a second', text: 'A small, fast voice replies sentence by sentence while your assistant does the work.' },
+  { icon: <SpeakerHigh weight="fill" />, tint: '#ff9f0a', title: 'In your Mac’s own voice', text: 'What your assistant writes back is read out word for word, in the voice you chose for your Mac.' },
   { icon: <Screencast weight="fill" />, tint: '#30b0c7', title: 'Your screen, too', text: 'Share the screen instead of the desk when what you mean is already on it.' },
   { icon: <PhoneIncoming weight="fill" />, tint: '#34c759', title: 'It can call you', text: 'When your assistant needs you, it rings you in the notch. Pick up, or don’t.' },
   { icon: <ClosedCaptioning weight="fill" />, tint: '#5e5ce6', title: 'Read along', text: 'What you say and what you hear appears below the notch, word by word.' },
@@ -50,7 +50,7 @@ function Download() {
         </span>
         <em>{VERSION ? `Version ${VERSION} for Mac` : 'For Mac'}</em>
       </a>
-      <p className="download__needs">Requires macOS 26 Tahoe or later. The voice uses Claude Code or Codex if you have them, otherwise Apple Intelligence.</p>
+      <p className="download__needs">Requires macOS 26 Tahoe or later and an assistant like Claude Code, Codex or Cursor.</p>
     </div>
   )
 }
@@ -249,8 +249,8 @@ export default function App() {
         <div className="band__center">
           <h2>With the assistant you already use</h2>
           <p>
-            Daydream speaks MCP, so it works with any assistant that does. A fast voice answers within a second, and your
-            assistant follows the call live and does the actual work.
+            Daydream speaks MCP, so it works with any assistant that does. You call one of its chats, and that chat
+            answers: it hears what you say and show, does the work, and talks back.
           </p>
           <ul className="chips">
             {ASSISTANTS.map(name => (
@@ -285,8 +285,8 @@ export default function App() {
         <div>
           <h2>Yours, on your Mac</h2>
           <p>
-            Speech is transcribed on your Mac. What you say and show goes to the voice and to the assistant you
-            connected, and nowhere else. Transcripts stay in your own Library folder.
+            Speech is transcribed on your Mac, and replies are read out by your Mac’s own voices. What you say and
+            show goes only to the chat you called. Transcripts stay in your own Library folder.
           </p>
         </div>
       </section>
