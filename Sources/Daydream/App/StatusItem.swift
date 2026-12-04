@@ -82,14 +82,15 @@ enum SettingsWindow {
     static func show(app: AppModel) {
         if window == nil {
             let controller = NSHostingController(rootView: SettingsView(app: app))
-            // The split view's title and toolbar belong in the window's title bar.
-            controller.sceneBridgingOptions = [.toolbars]
             let window = NSWindow(contentViewController: controller)
+            // No toolbar: each pane names itself at its top, and the content runs up under a title
+            // bar that draws nothing but the window's buttons, over the sidebar.
             window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-            window.toolbarStyle = .unified
-            // The section's name is shown by the view itself, in the toolbar; the window's own title
-            // (kept for Mission Control and VoiceOver) would only repeat it.
+            window.titlebarAppearsTransparent = true
+            // The window's own title is kept for Mission Control and VoiceOver; shown, it would
+            // only repeat the pane's.
             window.titleVisibility = .hidden
+            window.titlebarSeparatorStyle = .none
             window.title = "Daydream Settings"
             window.identifier = NSUserInterfaceItemIdentifier("DaydreamSettings")
             window.isReleasedWhenClosed = false

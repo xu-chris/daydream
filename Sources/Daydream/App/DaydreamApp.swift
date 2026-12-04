@@ -158,7 +158,9 @@ final class AppModel {
                 AppModel.shared.settingsPage = page
                 AppModel.shared.showSettings()
                 try? await Task.sleep(for: .milliseconds(800))
-                return SettingsWindow.window.flatMap(WindowSnapshot.jpeg)
+                // A sheet open on the window (About) is what is in front.
+                let window = SettingsWindow.window
+                return (window?.attachedSheet ?? window).flatMap(WindowSnapshot.jpeg)
             default:
                 return await notch.snapshot(open: open)
             }

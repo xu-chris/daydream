@@ -268,7 +268,7 @@ final class MCPRouter {
                  [
                     "window": ["type": "string", "enum": ["island", "welcome", "settings", "chooser", "ready", "update"], "description": "Which of Daydream's own windows to look at (default: the island). \"welcome\" and \"settings\" open that window first; \"chooser\" shows the island asking whom to call."],
                     "open": ["type": "boolean", "description": "Island, during a call: open (true) or close (false) it for the picture. Omit to leave it as it is."],
-                    "page": ["type": "number", "description": "Welcome: which step to show, 0–4. Settings: which section, 0–4."],
+                    "page": ["type": "number", "description": "Welcome: which step to show, 0–4. Settings: which section, 0–3; 4 opens About."],
                  ]),
             tool("look_closely",
                  "Look carefully at what the user's camera shows right now: for reading handwriting, small print or fine detail in a sketch. The pictures that arrive with `listen` are small; this one comes at the camera's full size, cleaned up so that pale pencil reads as dark strokes, as an overview plus four enlarged quarters, together with what the Mac's own text recognition makes of it. Use it whenever the user refers to something written or drawn that you can't make out — don't guess at writing you can't read.",
