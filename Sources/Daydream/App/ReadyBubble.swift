@@ -19,12 +19,16 @@ final class ReadyBubble {
         close()
         guard let anchor = Self.anchor(for: button), let screen = NSScreen.screens.first(where: { $0.frame.intersects(anchor) }) ?? NSScreen.main else { return }
 
-        let size = CGSize(width: BubbleView.width, height: 54)
         // Under the anchor, centred on it — but never off the edge of the screen; the arrow
         // then moves along the bubble's top instead.
-        let wanted = anchor.midX - size.width / 2
-        let x = min(max(wanted, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
-        let frame = NSRect(x: x, y: anchor.minY - size.height - 2, width: size.width, height: size.height)
+        let wanted = anchor.midX - BubbleView.width / 2
+        let x = min(max(wanted, screen.frame.minX + 8), screen.frame.maxX - BubbleView.width - 8)
+        // The window is larger than the bubble by the room its shadow needs; the arrow's tip
+        // still ends just under the anchor.
+        let room = BubbleView.shadowRoom
+        let frame = NSRect(x: x - room.leading, y: anchor.minY - 2 - BubbleView.height - room.bottom,
+                           width: BubbleView.width + room.leading + room.trailing,
+                           height: BubbleView.height + room.top + room.bottom)
 
         let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -67,6 +71,13 @@ final class ReadyBubble {
 
 private struct BubbleView: View {
     static let width: CGFloat = 216
+    private static let arrowHeight: CGFloat = 11
+    private static let capsuleHeight: CGFloat = 40
+    /// The arrow overlaps the capsule by a hair, so no seam shows where the two meet.
+    static let height = arrowHeight + capsuleHeight - 0.5
+    /// Room around the bubble for its shadow, which the window's edge would otherwise cut off.
+    /// Little at the top, where the arrow hangs from the menu bar.
+    static let shadowRoom = EdgeInsets(top: 6, leading: 16, bottom: 20, trailing: 16)
     /// The arrow stays clear of the bubble's rounded ends.
     private var arrow: CGFloat { min(max(arrowX, 34), Self.width - 34) }
 
@@ -81,8 +92,7 @@ private struct BubbleView: View {
             // Wider than the point it makes: the soft feet take up the first few points each side.
             Arrow()
                 .fill(.black)
-                .frame(width: 34, height: 11)
-                // Overlaps the bubble by a hair, so no seam shows where the two meet.
+                .frame(width: 34, height: Self.arrowHeight)
                 .padding(.bottom, -0.5)
                 .offset(x: arrow - Self.width / 2)
             Text("Daydream is ready to use")
@@ -91,11 +101,10 @@ private struct BubbleView: View {
                 .lineLimit(1)
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity)
-                .frame(height: 40)
+                .frame(height: Self.capsuleHeight)
                 .background(.black, in: Capsule())
         }
         .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
-        .padding(.bottom, 6)
         // It grows out of what it points at.
         .scaleEffect(shown || reduceMotion ? 1 : 0.9, anchor: UnitPoint(x: arrow / Self.width, y: 0))
         .opacity(shown ? 1 : 0)
@@ -105,6 +114,8 @@ private struct BubbleView: View {
         .onTapGesture(perform: dismiss)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isStaticText)
+        // Outside the part that can be tapped: only the bubble dismisses it.
+        .padding(Self.shadowRoom)
     }
 }
 
