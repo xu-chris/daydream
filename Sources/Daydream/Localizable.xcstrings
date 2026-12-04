@@ -480,16 +480,6 @@
         }
       }
     },
-    "Chats You Can Call" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chats, die du anrufen kannst"
-          }
-        }
-      }
-    },
     "Check for Updates" : {
       "localizations" : {
         "de" : {
@@ -1326,16 +1316,6 @@
         }
       }
     },
-    "No chat is waiting for a call" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Chat wartet auf einen Anruf"
-          }
-        }
-      }
-    },
     "No chat is waiting for your call" : {
       "localizations" : {
         "de" : {
@@ -1758,16 +1738,6 @@
         }
       }
     },
-    "Tell a chat “wait for my call”, or pick “Wait for my call” where your assistant lists Daydream's prompts." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sag einem Chat „Warte auf meinen Anruf“ oder wähle „Wait for my call“ dort, wo dein Assistent die Prompts von Daydream auflistet."
-          }
-        }
-      }
-    },
     "The assistants you can call, and how they reach Daydream." : {
       "localizations" : {
         "de" : {
@@ -2024,16 +1994,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Was Daydream sehen darf, wenn du auf etwas zeigst."
-          }
-        }
-      }
-    },
-    "When you choose Call, Daydream asks which waiting chat you mean. That chat is who answers: what it writes is read out to you as it wrote it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du „Anrufen“ wählst, fragt Daydream, welchen wartenden Chat du meinst. Dieser Chat ist es, der antwortet: Was er schreibt, wird dir so vorgelesen, wie er es geschrieben hat."
           }
         }
       }

@@ -360,23 +360,6 @@ private struct AssistantSettings: View {
             }
 
             Section {
-                let chats = app.call.reachableChats
-                if chats.isEmpty {
-                    SettingLabel(symbol: "phone.badge.waveform", title: "No chat is waiting for a call",
-                                 detail: "Tell a chat “wait for my call”, or pick “Wait for my call” where your assistant lists Daydream's prompts.")
-                } else {
-                    ForEach(chats) { chat in
-                        SettingLabel(symbol: chat.waiting > 0 ? "phone.badge.waveform" : "ellipsis.bubble", title: .verbatim(chat.title),
-                                     detail: chat.waiting > 0 ? "Waiting for your call" : nil)
-                    }
-                }
-            } header: {
-                Text("Chats You Can Call")
-            } footer: {
-                Text("When you choose Call, Daydream asks which waiting chat you mean. That chat is who answers: what it writes is read out to you as it wrote it.")
-            }
-
-            Section {
                 SettingRow(symbol: "link", title: "Connection point",
                            info: "Any assistant that speaks MCP over HTTP can connect to this address. Its last part is a secret that lets an assistant in: only programs on this Mac that know it are answered, so don't share it.") {
                     Button(copied == .address ? "Copied" : "Copy Address") { copy(app.settings.mcpURL, as: .address) }
