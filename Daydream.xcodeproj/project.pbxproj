@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		DD0000000000000000000013 /* DaydreamCore in Frameworks */ = {isa = PBXBuildFile; productRef = DD0000000000000000000014 /* DaydreamCore */; };
 		DD0000000000000000000040 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = DD0000000000000000000041 /* Sparkle */; };
+		DD0000000000000000000050 /* SpeechModels in Frameworks */ = {isa = PBXBuildFile; productRef = DD0000000000000000000051 /* SpeechModels */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 			files = (
 				DD0000000000000000000013 /* DaydreamCore in Frameworks */,
 				DD0000000000000000000040 /* Sparkle in Frameworks */,
+				DD0000000000000000000050 /* SpeechModels in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -87,6 +89,7 @@
 			packageProductDependencies = (
 				DD0000000000000000000014 /* DaydreamCore */,
 				DD0000000000000000000041 /* Sparkle */,
+				DD0000000000000000000051 /* SpeechModels */,
 			);
 			productName = Daydream;
 			productReference = DD0000000000000000000001 /* Daydream.app */;
@@ -119,6 +122,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				DD0000000000000000000015 /* XCLocalSwiftPackageReference "Packages/DaydreamCore" */,
+				DD0000000000000000000052 /* XCLocalSwiftPackageReference "Packages/SpeechModels" */,
 				DD0000000000000000000042 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -283,6 +287,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/DaydreamCore;
 		};
+		DD0000000000000000000052 /* XCLocalSwiftPackageReference "Packages/SpeechModels" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/SpeechModels;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -305,6 +313,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = DD0000000000000000000042 /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;
+		};
+		DD0000000000000000000051 /* SpeechModels */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SpeechModels;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

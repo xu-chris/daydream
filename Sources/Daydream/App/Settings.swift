@@ -17,6 +17,9 @@ final class Settings {
 
     /// "de" or "en" — the language the on-device transcriber listens for.
     var language: String { didSet { defaults.set(language, forKey: "language") } }
+    /// Who hears the user: Apple's recogniser, or a model downloaded in settings. A model that
+    /// isn't downloaded (any more) leaves it to Apple's.
+    var recognition: Recognition { didSet { defaults.set(recognition.rawValue, forKey: "recognition") } }
     var cameraEnabled: Bool { didSet { defaults.set(cameraEnabled, forKey: "cameraEnabled") } }
     /// Prefer the Desk View camera (top-down view of the desk in front of the MacBook).
     var preferDeskView: Bool { didSet { defaults.set(preferDeskView, forKey: "preferDeskView") } }
@@ -63,6 +66,7 @@ final class Settings {
             "port": 4747,
         ])
         language = defaults.string(forKey: "language") ?? "en"
+        recognition = Recognition(storedValue: defaults.string(forKey: "recognition"))
         cameraEnabled = defaults.bool(forKey: "cameraEnabled")
         preferDeskView = defaults.bool(forKey: "preferDeskView")
         shareScreen = defaults.bool(forKey: "shareScreen")

@@ -64,7 +64,7 @@ Daydream runs `/usr/bin/say` and, for connecting Claude Code in one click, the `
 
 ## Privacy
 
-Speech is transcribed on the Mac. Transcripts of finished calls are saved to `~/Library/Application Support/Daydream/Calls/`. What you say and show is sent only to the chat you called.
+Speech is transcribed on the Mac. The optional speech models in Settings → General (Nemotron, Whisper) are downloaded from Hugging Face only when you click Download, and run on the Mac as well. Transcripts of finished calls are saved to `~/Library/Application Support/Daydream/Calls/`. What you say and show is sent only to the chat you called.
 
 ## Releases
 

@@ -149,7 +149,7 @@ enum AudioGlue {
 /// Receives microphone buffers on the audio thread, meters them and feeds the transcriber.
 final class MicFeeder: @unchecked Sendable {
     private let lock = NSLock()
-    private var feed: AnalyzerFeed?
+    private var feed: RecogniserFeed?
     private var converter: AVAudioConverter?
     private var monoFormat: AVAudioFormat?
     private var targetFormat: AVAudioFormat?
@@ -173,7 +173,7 @@ final class MicFeeder: @unchecked Sendable {
         }
     }
 
-    func configure(sampleRate: Double, target: AVAudioFormat, feed: AnalyzerFeed) -> Bool {
+    func configure(sampleRate: Double, target: AVAudioFormat, feed: RecogniserFeed) -> Bool {
         guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: mono, to: target) else { return false }
         // No priming, as in Apple's sample for the recogniser: it costs the quality of the first
@@ -328,7 +328,7 @@ final class AudioPipeline {
     }
     private var playFormat = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
     private var analyzerFormat: AVAudioFormat?
-    private var analyzerInput: AnalyzerFeed?
+    private var analyzerInput: RecogniserFeed?
     private var configurationChanges: Task<Void, Never>?
     private var speechConverter: AVAudioConverter?
     /// Language ("de"/"en") → voice identifier chosen by the user.
@@ -402,7 +402,12 @@ final class AudioPipeline {
         analyzerInput?.recordedAt(audio: seconds)
     }
 
-    func start(analyzerFormat: AVAudioFormat, input: AnalyzerFeed) async throws {
+    /// The audio of the turn that ends now, when the feed keeps it (see `RecogniserFeed.takeTurn`).
+    func takeTurn(from seconds: Double?) -> [Float] {
+        analyzerInput?.takeTurn(from: seconds) ?? []
+    }
+
+    func start(analyzerFormat: AVAudioFormat, input: RecogniserFeed) async throws {
         self.analyzerFormat = analyzerFormat
         self.analyzerInput = input
         interruptRequested = false
@@ -450,7 +455,7 @@ final class AudioPipeline {
         }
     }
 
-    private func rebuilt(from existing: Graph?, analyzerFormat: AVAudioFormat, input: AnalyzerFeed) async throws -> Graph {
+    private func rebuilt(from existing: Graph?, analyzerFormat: AVAudioFormat, input: RecogniserFeed) async throws -> Graph {
         let feeder = feeder
         let target = FormatBox(format: analyzerFormat)
         return try await withCheckedThrowingContinuation { continuation in
@@ -463,7 +468,7 @@ final class AudioPipeline {
     }
 
     private nonisolated static func buildGraph(
-        existing: Graph?, feeder: MicFeeder, analyzerFormat: AVAudioFormat, input: AnalyzerFeed
+        existing: Graph?, feeder: MicFeeder, analyzerFormat: AVAudioFormat, input: RecogniserFeed
     ) throws -> Graph {
         let engine = existing?.engine ?? AVAudioEngine()
         let microphone = engine.inputNode

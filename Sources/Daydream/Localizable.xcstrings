@@ -370,6 +370,16 @@
         }
       }
     },
+    "Built into macOS" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In macOS eingebaut"
+          }
+        }
+      }
+    },
     "Call %@" : {
       "localizations" : {
         "de" : {
@@ -496,6 +506,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nach Updates suchen …"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geprüft …"
           }
         }
       }
@@ -810,6 +830,16 @@
         }
       }
     },
+    "Daydream can't write to its folder in Application Support." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daydream kann nicht in seinen Ordner unter „Application Support“ schreiben."
+          }
+        }
+      }
+    },
     "Daydream couldn't be moved" : {
       "localizations" : {
         "de" : {
@@ -916,6 +946,16 @@
         }
       }
     },
+    "Delete the model" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modell löschen"
+          }
+        }
+      }
+    },
     "Diagnostics Log" : {
       "localizations" : {
         "de" : {
@@ -966,6 +1006,16 @@
         }
       }
     },
+    "Download %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ laden"
+          }
+        }
+      }
+    },
     "English voice" : {
       "localizations" : {
         "de" : {
@@ -982,6 +1032,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erweitert"
+          }
+        }
+      }
+    },
+    "Everything runs on this Mac: what you say never leaves it. A call that is already on keeps what it started with." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles läuft auf diesem Mac: Was du sagst, verlässt ihn nie. Ein laufender Anruf behält, womit er begonnen hat."
           }
         }
       }
@@ -1076,6 +1136,16 @@
         }
       }
     },
+    "Hears you live. Better in English, a little weaker in German." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hört live mit. Besser auf Englisch, etwas schwächer auf Deutsch."
+          }
+        }
+      }
+    },
     "Hello." : {
       "localizations" : {
         "de" : {
@@ -1146,6 +1216,16 @@
         }
       }
     },
+    "In Use" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv"
+          }
+        }
+      }
+    },
     "In the chat you want to talk to, say “wait for my call”. It then shows up here, and what you say on the call reaches it." : {
       "localizations" : {
         "de" : {
@@ -1162,6 +1242,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Installieren …"
+          }
+        }
+      }
+    },
+    "Instant, and nothing to download." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sofort bereit, ohne Download."
           }
         }
       }
@@ -1316,6 +1406,16 @@
         }
       }
     },
+    "Nemotron 3.5 by NVIDIA, downloaded once and run on this Mac. It hears you in place of the recogniser built into macOS: in tests it got far fewer words wrong in English, and a few more in German." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nemotron 3.5 von NVIDIA, einmal geladen und auf diesem Mac ausgeführt. Es hört dir anstelle der in macOS eingebauten Erkennung zu: In Tests lag es auf Englisch bei weit weniger Wörtern daneben, auf Deutsch bei ein paar mehr."
+          }
+        }
+      }
+    },
     "No chat is waiting for your call" : {
       "localizations" : {
         "de" : {
@@ -1342,6 +1442,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht jetzt"
+          }
+        }
+      }
+    },
+    "Not enough free space: the model needs %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht genug freier Speicherplatz: Das Modell braucht %@."
           }
         }
       }
@@ -1562,6 +1672,16 @@
         }
       }
     },
+    "Reads each turn again before the chat gets it. The most accurate, a moment later." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest jeden Beitrag noch einmal, bevor der Chat ihn bekommt. Am genauesten, einen Moment später."
+          }
+        }
+      }
+    },
     "Recognised on this Mac, one language at a time." : {
       "localizations" : {
         "de" : {
@@ -1718,6 +1838,16 @@
         }
       }
     },
+    "Stop the download" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download abbrechen"
+          }
+        }
+      }
+    },
     "System Settings → Accessibility → Spoken Content. Apps can't pick Siri voices by name, so Daydream asks for this one instead." : {
       "localizations" : {
         "de" : {
@@ -1764,6 +1894,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Verbindungspunkt konnte nicht geöffnet werden"
+          }
+        }
+      }
+    },
+    "The download didn't match its checksum. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download passt nicht zu seiner Prüfsumme. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "The download server answered %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download-Server antwortete mit %lld."
+          }
+        }
+      }
+    },
+    "The download stopped early." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download wurde vorzeitig beendet."
           }
         }
       }
@@ -1888,6 +2048,16 @@
         }
       }
     },
+    "Try Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        }
+      }
+    },
     "Try a Call" : {
       "localizations" : {
         "de" : {
@@ -1924,6 +2094,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stummschaltung aufheben"
+          }
+        }
+      }
+    },
+    "Use" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwenden"
           }
         }
       }
@@ -2018,12 +2198,32 @@
         }
       }
     },
+    "Whisper large-v3-turbo by OpenAI, downloaded once and run on this Mac. The recogniser built into macOS still hears you live, so pointing and the end of your turn are as quick as ever. Whisper then reads the whole turn again, in about half a second, and the chat gets its text." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper large-v3-turbo von OpenAI, einmal geladen und auf diesem Mac ausgeführt. Die in macOS eingebaute Erkennung hört weiter live mit, sodass Zeigen und das Ende deines Beitrags so schnell bleiben wie immer. Whisper liest danach den ganzen Beitrag in etwa einer halben Sekunde noch einmal, und der Chat bekommt diesen Text."
+          }
+        }
+      }
+    },
     "Who do you want to call?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wen möchtest du anrufen?"
+          }
+        }
+      }
+    },
+    "Who hears you" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer dir zuhört"
           }
         }
       }

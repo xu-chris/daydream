@@ -69,6 +69,12 @@ final class CallManager {
         var endedBy = "the user"
         /// The voice fell silent for a sound that might be the user; undecided since then.
         var cutInPausedAt: Date?
+        /// When the first word of the turn being spoken was said, on the recogniser's clock: where
+        /// Whisper starts reading it again.
+        var turnHeardFrom: Double?
+        /// The turn last handed over, while Whisper is still reading it: the next one waits, so
+        /// the chat gets them in order.
+        var handingOver: Task<Void, Never>?
     }
 
     /// Enough of a running call to pick it up again after the app was restarted.
@@ -157,7 +163,15 @@ final class CallManager {
     let settings: Settings
     let camera = CameraController()
     @ObservationIgnored private let audio = AudioPipeline()
-    @ObservationIgnored private let transcriber = LiveTranscriber()
+    @ObservationIgnored private let models = SpeechModelStore.shared
+    /// Apple's recogniser: the one built into macOS, and what every call falls back to.
+    @ObservationIgnored private let apple: LiveTranscriber
+    /// Nemotron, when it is chosen in settings and downloaded; kept between calls, as its model is.
+    @ObservationIgnored private var nemotron: NemotronRecogniser?
+    /// Whisper reading each turn again, when it is chosen in settings and downloaded.
+    @ObservationIgnored private var whisper: WhisperRereader?
+    /// Who hears the user in the current call.
+    @ObservationIgnored private var transcriber: any Recogniser
     @ObservationIgnored private let chimes = Chimes()
     /// Rung whenever something a waiter might be waiting for has changed.
     @ObservationIgnored private let changed = Signal()
@@ -173,7 +187,7 @@ final class CallManager {
     /// Why the most recent call failed to connect, if it did.
     @ObservationIgnored private var lastFailure: String?
     @ObservationIgnored private var activity: NSObjectProtocol?
-    @ObservationIgnored private var preparation: Task<(format: AVAudioFormat, feed: AnalyzerFeed), Error>?
+    @ObservationIgnored private var preparation: Task<(format: AVAudioFormat, feed: RecogniserFeed), Error>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var choosingTimeout: Task<Void, Never>?
     /// The previous call's audio still winding down; a new call waits for it.
@@ -200,6 +214,9 @@ final class CallManager {
 
     init(settings: Settings) {
         self.settings = settings
+        let apple = LiveTranscriber()
+        self.apple = apple
+        transcriber = apple
         voicesChanged()
     }
 
@@ -549,10 +566,50 @@ final class CallManager {
         guard preparation == nil else { return }
         let language = settings.language
         audio.warmUpVoice(language: language)
-        preparation = Task { [weak self, transcriber] in
-            try await transcriber.start(language: language) { text, runs, isFinal in
+        let chosen = chooseRecogniser()
+        transcriber = chosen
+        let rereading = whisper != nil
+        preparation = Task { [weak self, apple] in
+            let onResult: @MainActor (String, [TimedRun], Bool) -> Void = { text, runs, isFinal in
                 self?.heard(text, runs: runs, isFinal: isFinal)
             }
+            let started: (format: AVAudioFormat, feed: RecogniserFeed)
+            do {
+                started = try await chosen.start(language: language, onResult: onResult)
+            } catch where chosen !== apple {
+                // A downloaded model that fails to load must not cost the call: Apple's takes over.
+                Logger.daydream.error("Recogniser failed, using Apple's: \(String(describing: error), privacy: .public)")
+                Diagnostics.note("downloaded recogniser failed to start; using Apple's")
+                self?.transcriber = apple
+                started = try await apple.start(language: language, onResult: onResult)
+            }
+            if rereading { started.feed.keepRecentAudio() }
+            return started
+        }
+    }
+
+    /// Who hears the user in the call about to start: what was chosen in settings, if its model
+    /// is downloaded, and Apple's otherwise. A model no longer chosen gives its memory back.
+    private func chooseRecogniser() -> any Recogniser {
+        let recognition = settings.recognition
+        let file = models.file(for: recognition)
+        if recognition != .nemotron || file == nil { nemotron = nil }
+        if recognition != .whisper || file == nil { whisper = nil }
+        guard let file else { return apple }
+        switch recognition {
+        case .apple:
+            return apple
+        case .nemotron:
+            let nemotron = nemotron ?? NemotronRecogniser(model: file)
+            self.nemotron = nemotron
+            Diagnostics.note("recogniser: Nemotron")
+            return nemotron
+        case .whisper:
+            let whisper = whisper ?? WhisperRereader(model: file)
+            whisper.prepare()
+            self.whisper = whisper
+            Diagnostics.note("recogniser: Apple's, re-read by Whisper")
+            return apple
         }
     }
 
@@ -853,7 +910,29 @@ final class CallManager {
             images.append(pointing.jpeg)
             if talk.images.count < 8 { talk.images.append(pointing.jpeg) }
         }
-        log(.user, Deixis.annotate(turn.text, markers: markers), images: images)
+        let heardFrom = talk.turnHeardFrom
+        talk.turnHeardFrom = nil
+        guard let whisper else {
+            log(.user, Deixis.annotate(turn.text, markers: markers), images: images)
+            return
+        }
+
+        // Whisper reads the turn again; what was heard live stands if it can't.
+        let samples = audio.takeTurn(from: heardFrom)
+        let language = settings.language
+        let previous = talk.handingOver
+        let call = callID
+        talk.handingOver = Task {
+            let started = HostClock.now
+            let reread = await whisper.read(samples, language: language)
+            await previous?.value
+            guard call == callID else { return }
+            let seconds = Double(samples.count) / MonoSamples.rate
+            Diagnostics.note(reread == nil
+                ? "Whisper had nothing for the turn; sending what was heard live"
+                : "Whisper read \(String(format: "%.1f", seconds)) s of turn in \(Int((HostClock.now - started) * 1000)) ms")
+            log(.user, Deixis.annotate(reread ?? turn.text, markers: markers), images: images)
+        }
     }
 
     // MARK: - Hearing the user
@@ -868,6 +947,10 @@ final class CallManager {
             return
         }
 
+        if talk.turnHeardFrom == nil,
+           let first = runs.first(where: { !$0.text.allSatisfy(\.isWhitespace) })?.audio?.lowerBound {
+            talk.turnHeardFrom = first
+        }
         for event in talk.turns.heard(text, isFinal: isFinal, now: .now) {
             switch event {
             case .userSpoke:
@@ -1028,6 +1111,7 @@ final class CallManager {
     /// Forgets the turn in progress (it turned out not to be one).
     private func abandonTurn() {
         talk.turns.reset()
+        talk.turnHeardFrom = nil
         talk.pointings = []
         talk.generation += 1
         // With the turn gone nothing will ever report it finished, so "the user is talking" has

@@ -36,6 +36,8 @@ struct PaneHeader: View {
 /// A setting's name, its symbol in front, and a short line underneath saying what it does.
 struct SettingLabel: View {
     var symbol: String
+    /// A maker's logo in place of the symbol, for a setting that is that maker's thing.
+    var logo: ImageResource?
     var title: LocalizedStringKey
     var detail: LocalizedStringKey?
     /// For a line that warns rather than explains.
@@ -44,12 +46,21 @@ struct SettingLabel: View {
     var body: some View {
         // The symbol sits on the name's line, not in the middle of name and explanation.
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 14))
-                .foregroundStyle(.secondary)
-                // As wide as the symbols of the assistant and permission rows, so all line up.
-                .frame(width: 26)
-                .accessibilityHidden(true)
+            Group {
+                if let logo {
+                    IconImage(icon: .logo(logo), size: 14)
+                        // A picture has no baseline: its middle goes level with the middle of the
+                        // capitals, where a symbol's sits.
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 14))
+                        .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(.secondary)
+            // As wide as the symbols of the assistant and permission rows, so all line up.
+            .frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 if let detail {
@@ -67,6 +78,7 @@ struct SettingLabel: View {
 /// is more to say.
 struct SettingRow<Control: View>: View {
     var symbol: String
+    var logo: ImageResource?
     var title: LocalizedStringKey
     var detail: LocalizedStringKey?
     var detailTint: Color?
@@ -80,7 +92,7 @@ struct SettingRow<Control: View>: View {
                 if let info { InfoButton(text: info, topic: title) }
             }
         } label: {
-            SettingLabel(symbol: symbol, title: title, detail: detail, detailTint: detailTint)
+            SettingLabel(symbol: symbol, logo: logo, title: title, detail: detail, detailTint: detailTint)
         }
     }
 }

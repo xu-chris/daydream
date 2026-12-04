@@ -3,22 +3,39 @@ import DaydreamCore
 import Speech
 import os
 
-/// Streaming on-device speech-to-text using Apple's SpeechAnalyzer.
-/// Nothing leaves the Mac; volatile (in-progress) results arrive within a few hundred ms.
+/// Turns the user's voice into text while they speak, on this Mac.
 @MainActor
-final class LiveTranscriber {
-    private var analyzer: SpeechAnalyzer?
-    private var results: Task<Void, Never>?
-    private var feed: AnalyzerFeed?
-
+protocol Recogniser: AnyObject {
+    /// Starts listening, ending what ran before. Returns the audio format it wants and the feed
+    /// that audio goes through.
     /// - Parameter onResult: called with (text, runs, isFinal). Volatile results replace the
     ///   previous volatile text; final results are appended to what was finalized before. `runs`
     ///   is the same text in the pieces the recogniser timed, each with when it was heard on the
-    ///   recogniser's clock (`AnalyzerFeed.recordedAt(audio:)` turns that into real time).
+    ///   recogniser's clock (`RecogniserFeed.recordedAt(audio:)` turns that into real time).
     func start(
         language: String,
         onResult: @escaping @MainActor (_ text: String, _ runs: [TimedRun], _ isFinal: Bool) -> Void
-    ) async throws -> (format: AVAudioFormat, feed: AnalyzerFeed) {
+    ) async throws -> (format: AVAudioFormat, feed: RecogniserFeed)
+
+    /// Asks the model to commit everything heard so far instead of waiting for more context.
+    /// Called when the user pauses, so their turn can be handed over quickly and exactly once.
+    func finalizeNow()
+
+    func stop() async
+}
+
+/// Streaming on-device speech-to-text using Apple's SpeechAnalyzer.
+/// Nothing leaves the Mac; volatile (in-progress) results arrive within a few hundred ms.
+@MainActor
+final class LiveTranscriber: Recogniser {
+    private var analyzer: SpeechAnalyzer?
+    private var results: Task<Void, Never>?
+    private var feed: RecogniserFeed?
+
+    func start(
+        language: String,
+        onResult: @escaping @MainActor (_ text: String, _ runs: [TimedRun], _ isFinal: Bool) -> Void
+    ) async throws -> (format: AVAudioFormat, feed: RecogniserFeed) {
         // Starting over must end what ran before: otherwise the old analyzer keeps running, unowned.
         await stop()
         let wanted = Locale(identifier: language == "de" ? "de-DE" : "en-US")
@@ -56,7 +73,10 @@ final class LiveTranscriber {
         try? await analyzer.setContext(context)
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         try await analyzer.start(inputSequence: stream)
-        let feed = AnalyzerFeed(continuation)
+        let feed = RecogniserFeed(
+            deliver: { continuation.yield(AnalyzerInput(buffer: $0)) },
+            finish: { continuation.finish() }
+        )
 
         results = Task {
             do {
@@ -86,8 +106,6 @@ final class LiveTranscriber {
         return start ..< start + max(0, range.duration.seconds)
     }
 
-    /// Asks the model to commit everything heard so far instead of waiting for more context.
-    /// Called when the user pauses, so their turn can be handed over quickly and exactly once.
     func finalizeNow() {
         guard let analyzer else { return }
         Task { try? await analyzer.finalize(through: nil) }

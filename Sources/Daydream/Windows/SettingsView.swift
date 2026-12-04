@@ -176,6 +176,8 @@ private struct GeneralSettings: View {
                 }
             }
 
+            RecognitionSection(settings: settings, models: SpeechModelStore.shared)
+
             Section {
                 SettingToggle(symbol: "hand.raised", title: "Let me interrupt", detail: "The voice stops as soon as it hears you.",
                               info: "Turn this off in a noisy room, where other voices would cut it off.", isOn: $settings.allowInterrupt)
